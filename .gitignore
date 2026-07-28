@@ -1,0 +1,58 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# Environments
+.venv/
+venv/
+.env
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*:Zone.Identifier
+
+# Data and experiment outputs
+data/raw/**
+data/interim/**
+data/processed/**
+runs/**
+mlruns/
+wandb/
+
+# Model artifacts
+*.pt
+*.pth
+*.onnx
+*.engine
+*.tflite
+*.bin
+*.safetensors
+
+# Keep directory placeholders
+!.gitkeep
+!data/
+!data/raw/
+!data/raw/photos/
+!data/raw/packshots/
+!data/interim/
+!data/interim/crops/
+!data/interim/cvat_exports/
+!data/processed/
+!data/processed/detection_yolo/
+!data/processed/recognition/
+!data/processed/gallery/
+!data/splits/
+!data/**/.gitkeep
+!runs/
+!runs/detection/
+!runs/recognition/
+!runs/**/.gitkeep
+!runs/**/.gitkeep

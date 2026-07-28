@@ -1,0 +1,13 @@
+# Dataset config for Ultralytics YOLO.
+# Update paths after converting CVAT/COCO annotations to YOLO format.
+path: data/processed/detection_yolo
+train: images/train
+val: images/val
+test: images/test
+
+names:
+  0: product_facing
+  1: tray_or_box
+  2: promo_occluder
+  3: empty_slot
+  4: shelf_edge

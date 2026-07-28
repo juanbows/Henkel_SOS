@@ -1,0 +1,13 @@
+backbone: convnext_tiny
+embedding_dim: 512
+image_size: 224
+batch_size: 64
+epochs: 60
+learning_rate: 0.0003
+weight_decay: 0.0001
+loss: supervised_contrastive
+train_dir: data/processed/recognition/train
+val_dir: data/processed/recognition/val
+gallery_dir: data/processed/gallery
+project: runs/recognition
+name: convnext_tiny_sku_embeddings
