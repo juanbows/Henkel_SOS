@@ -43,9 +43,14 @@ wandb/
 !data/raw/
 !data/raw/photos/
 !data/raw/packshots/
+!data/raw/metadata/
+!data/raw/metadata/skus.csv
+!data/raw/metadata/photos.csv
+!data/raw/metadata/annotation_policy.md
 !data/interim/
 !data/interim/crops/
 !data/interim/cvat_exports/
+!data/interim/normalized_photos/
 !data/processed/
 !data/processed/detection_yolo/
 !data/processed/recognition/
@@ -55,5 +60,6 @@ wandb/
 !runs/
 !runs/detection/
 !runs/recognition/
+!runs/reports/
 !runs/**/.gitkeep
 !runs/**/.gitkeep
