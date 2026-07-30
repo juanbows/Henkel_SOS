@@ -1,0 +1,15 @@
+# Bootstrap SKU recognition: pretrained timm backbone, zero training.
+# See configs/recognition_convnext_tiny.yaml for the FUTURE custom-fine-tuned path
+# (train_embeddings.py) — that file is untouched and stays scoped to later.
+mode: bootstrap
+backbone: vit_base_patch14_dinov2.lvd142m
+weights: null # path to a future train_embeddings.py checkpoint; null = pure pretrained weights
+image_size: 224 # must divide the backbone's patch size (14 for *_patch14_* DINOv2); 224 / 14 = 16
+batch_size: 32
+device: auto
+faiss_metric: inner_product # cosine similarity via L2-normalized embeddings + IndexFlatIP
+low_confidence_threshold: 0.60 # UNCALIBRATED — placeholder pending real gallery/crop data
+unknown_threshold: 0.40 # UNCALIBRATED — placeholder pending real gallery/crop data
+gallery_dir: data/processed/gallery
+project: runs/recognition
+name: dinov2_vitb14_bootstrap

@@ -1,1 +1,4 @@
 sku_id,brand,line,product_name,presentation,barcode,status,notes
+TOPEX_MADERA,Topex,,Adhesivo multiusos / cemento de contacto,,,active,Recorte manual real desde fotos de prueba (test de reconocimiento)
+AFIX_PL285,Afix,PL285,Pegante para todo uso,,,active,Recorte manual real desde fotos de prueba (test de reconocimiento)
+MAESTRAL_ADHESIVO,Maestral,,Adhesivo para grama sintetica,,,active,Recorte manual real desde fotos de prueba (test de reconocimiento) - caso facil/distractor
