@@ -1,0 +1,10 @@
+# Single-class bootstrap dataset config.
+# Round 1: 18 photos, YOLO-World pre-labels, uncorrected (no annotation time available).
+# See configs/data.yaml for the eventual 5-class product_facing/tray_or_box/... scheme.
+path: data/processed/detection_yolo
+train: images/train
+val: images/val
+test: images/test
+
+names:
+  0: producto
