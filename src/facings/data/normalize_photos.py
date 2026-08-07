@@ -14,9 +14,13 @@ import shutil
 from pathlib import Path
 
 import pandas as pd
+import pillow_heif
 from PIL import Image, ImageOps
 
-ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+pillow_heif.register_heif_opener()
+
+ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}
+CONVERT_TO_JPG = {".heic", ".heif"}
 ORIENTATION_EXIF_TAG = 274
 MANIFEST_NAME = "_hash_manifest.csv"
 
@@ -109,21 +113,27 @@ def needs_orientation_fix(path: Path) -> bool:
 
 def normalize_extension(suffix: str) -> str:
     ext = suffix.lower()
-    return ".jpg" if ext == ".jpeg" else ext
+    if ext in CONVERT_TO_JPG or ext == ".jpeg":
+        return ".jpg"
+    return ext
 
 
 def normalize_one(path: Path, output_dir: Path, assigned_name: str, fix_orientation: bool) -> dict:
     destination = output_dir / assigned_name
-    exif_fix_applied = False
-    if fix_orientation and needs_orientation_fix(path):
+    needs_format_conversion = path.suffix.lower() in CONVERT_TO_JPG
+    orientation_fix_needed = fix_orientation and needs_orientation_fix(path)
+
+    if needs_format_conversion or orientation_fix_needed:
         with Image.open(path) as image:
-            corrected = ImageOps.exif_transpose(image)
-            save_kwargs = {"quality": 95} if destination.suffix.lower() in {".jpg", ".jpeg"} else {}
-            corrected.save(destination, **save_kwargs)
-        exif_fix_applied = True
+            corrected = ImageOps.exif_transpose(image) if orientation_fix_needed else image
+            if destination.suffix.lower() in {".jpg", ".jpeg"}:
+                corrected = corrected.convert("RGB")
+                corrected.save(destination, quality=95)
+            else:
+                corrected.save(destination)
     else:
         shutil.copy2(path, destination)
-    return {"exif_fix_applied": exif_fix_applied}
+    return {"exif_fix_applied": orientation_fix_needed}
 
 
 def main() -> None:

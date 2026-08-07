@@ -1,0 +1,14 @@
+model: yolo11s.pt
+data: configs/data_bootstrap_producto.yaml
+imgsz: 1280
+epochs: 100
+batch: 3
+patience: 25
+device: 0
+workers: 4
+project: runs/detection
+name: yolo11s_producto_bootstrap_round3
+amp: true
+cache: false
+cos_lr: true
+close_mosaic: 15
