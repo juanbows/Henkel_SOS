@@ -5,6 +5,9 @@ facing_counts (with sku_id/brand left NULL, meaning "generic count, no brand
 attribution yet"). Does NOT write detections/sku_predictions/model_versions
 rows — that per-box, per-brand pipeline is out of scope until the SKU
 catalog and recognizer are production-ready (see docs/diseno-recoleccion-datos-supabase.md).
+
+persist_capture() is the shared core used both by this CLI and by the
+FastAPI backend (src/facings/app/api.py) — one code path, no duplication.
 """
 
 from __future__ import annotations
@@ -39,8 +42,12 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def sha256_of_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
 def sha256_of(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    return sha256_of_bytes(path.read_bytes())
 
 
 def slugify(text: str) -> str:
@@ -64,6 +71,109 @@ def ensure_bucket(client, bucket: str) -> None:
         client.storage.create_bucket(bucket, options={"public": False})
 
 
+def signed_photo_url(client, bucket: str, storage_path: str, expires_in: int = 3600) -> str | None:
+    try:
+        result = client.storage.from_(bucket).create_signed_url(storage_path, expires_in)
+    except Exception:
+        return None
+    return result.get("signedUrl") or result.get("signedURL")
+
+
+def persist_capture(
+    client,
+    *,
+    store_name: str,
+    photo_bytes: bytes,
+    photo_filename: str,
+    width: int,
+    height: int,
+    count: int,
+    detection_run_metadata: dict | None = None,
+    exhibition_type: str = DEFAULT_EXHIBITION_TYPE,
+    category: str = DEFAULT_CATEGORY,
+    bucket: str = DEFAULT_BUCKET,
+    now: datetime | None = None,
+) -> dict:
+    """Write one capture (session + photo + inference_run + facing_counts) to Supabase.
+
+    Shared by the CLI (main(), below) and the FastAPI /api/captures endpoint.
+    """
+    now = now or datetime.now(timezone.utc)
+
+    ensure_bucket(client, bucket)
+    store_id = get_or_create_store(client, store_name)
+
+    session_code = f"{slugify(store_name)}_{now.strftime('%Y%m%d_%H%M%S')}"
+    session = client.table("capture_sessions").insert({
+        "session_code": session_code,
+        "store_id": store_id,
+        "exhibition_type_code": exhibition_type,
+        "category": category,
+        "capture_started_at": now.isoformat(),
+        "capture_finished_at": now.isoformat(),
+    }).execute()
+    session_id = session.data[0]["id"]
+
+    photo_code = f"{session_code}_0001"
+    suffix = Path(photo_filename).suffix.lower() or ".jpg"
+    storage_path = f"{slugify(store_name)}/{session_code}/{photo_code}{suffix}"
+
+    client.storage.from_(bucket).upload(
+        storage_path, photo_bytes, file_options={"content-type": "image/jpeg"}
+    )
+
+    photo_row = client.table("photos").insert({
+        "photo_code": photo_code,
+        "session_id": session_id,
+        "storage_bucket": bucket,
+        "storage_path": storage_path,
+        "original_file_name": photo_filename,
+        "width": width,
+        "height": height,
+        "sha256": sha256_of_bytes(photo_bytes),
+        "captured_at": now.isoformat(),
+        "quality_status": "accepted",
+    }).execute()
+    photo_id = photo_row.data[0]["id"]
+
+    run_code = f"run_{now.strftime('%Y%m%d_%H%M%S')}"
+    run = client.table("inference_runs").insert({
+        "run_code": run_code,
+        "session_id": session_id,
+        "status": "completed",
+        "started_at": now.isoformat(),
+        "finished_at": now.isoformat(),
+        "params": detection_run_metadata or {"note": "count provided manually"},
+        "notes": "V1 bootstrap: generic 'producto' count only, no brand/SKU attribution yet.",
+    }).execute()
+    run_id = run.data[0]["id"]
+
+    client.table("facing_counts").insert({
+        "inference_run_id": run_id,
+        "photo_id": photo_id,
+        "store_id": store_id,
+        "exhibition_type_code": exhibition_type,
+        "sku_id": None,
+        "brand": None,
+        "count": count,
+        "uncertain_count": 0,
+    }).execute()
+
+    return {
+        "store_id": store_id,
+        "store_name": store_name,
+        "session_id": session_id,
+        "session_code": session_code,
+        "photo_id": photo_id,
+        "storage_bucket": bucket,
+        "storage_path": storage_path,
+        "run_id": run_id,
+        "run_code": run_code,
+        "count": count,
+        "captured_at": now.isoformat(),
+    }
+
+
 def main() -> None:
     args = parse_args()
     if not args.photo.exists():
@@ -77,74 +187,29 @@ def main() -> None:
     if count is None:
         raise ValueError("Provide --count or a valid --detection-result JSON with results.total_products_detected")
 
-    client = get_supabase_client(use_service_role=True)
-    ensure_bucket(client, args.bucket)
-    store_id = get_or_create_store(client, args.store_name)
-
-    now = datetime.now(timezone.utc)
-    session_code = f"{slugify(args.store_name)}_{now.strftime('%Y%m%d_%H%M%S')}"
-    session = client.table("capture_sessions").insert({
-        "session_code": session_code,
-        "store_id": store_id,
-        "exhibition_type_code": args.exhibition_type,
-        "category": args.category,
-        "capture_started_at": now.isoformat(),
-        "capture_finished_at": now.isoformat(),
-    }).execute()
-    session_id = session.data[0]["id"]
-
     with Image.open(args.photo) as img:
         width, height = img.size
-    photo_code = f"{session_code}_0001"
-    storage_path = f"{slugify(args.store_name)}/{session_code}/{photo_code}{args.photo.suffix.lower()}"
 
-    with args.photo.open("rb") as file:
-        client.storage.from_(args.bucket).upload(
-            storage_path, file, file_options={"content-type": "image/jpeg"}
-        )
+    client = get_supabase_client(use_service_role=True)
+    result = persist_capture(
+        client,
+        store_name=args.store_name,
+        photo_bytes=args.photo.read_bytes(),
+        photo_filename=args.photo.name,
+        width=width,
+        height=height,
+        count=count,
+        detection_run_metadata=detection_meta.get("run_metadata"),
+        exhibition_type=args.exhibition_type,
+        category=args.category,
+        bucket=args.bucket,
+    )
 
-    photo_row = client.table("photos").insert({
-        "photo_code": photo_code,
-        "session_id": session_id,
-        "storage_bucket": args.bucket,
-        "storage_path": storage_path,
-        "original_file_name": args.photo.name,
-        "width": width,
-        "height": height,
-        "sha256": sha256_of(args.photo),
-        "captured_at": now.isoformat(),
-        "quality_status": "accepted",
-    }).execute()
-    photo_id = photo_row.data[0]["id"]
-
-    run_code = f"run_{now.strftime('%Y%m%d_%H%M%S')}"
-    run = client.table("inference_runs").insert({
-        "run_code": run_code,
-        "session_id": session_id,
-        "status": "completed",
-        "started_at": now.isoformat(),
-        "finished_at": now.isoformat(),
-        "params": detection_meta.get("run_metadata", {"note": "count provided manually via --count"}),
-        "notes": "V1 bootstrap: generic 'producto' count only, no brand/SKU attribution yet.",
-    }).execute()
-    run_id = run.data[0]["id"]
-
-    client.table("facing_counts").insert({
-        "inference_run_id": run_id,
-        "photo_id": photo_id,
-        "store_id": store_id,
-        "exhibition_type_code": args.exhibition_type,
-        "sku_id": None,
-        "brand": None,
-        "count": count,
-        "uncertain_count": 0,
-    }).execute()
-
-    print(f"Store: {args.store_name} ({store_id})")
-    print(f"Session: {session_code} ({session_id})")
-    print(f"Photo uploaded to: {args.bucket}/{storage_path}")
-    print(f"Inference run: {run_code} ({run_id})")
-    print(f"Facing count saved: {count} productos")
+    print(f"Store: {result['store_name']} ({result['store_id']})")
+    print(f"Session: {result['session_code']} ({result['session_id']})")
+    print(f"Photo uploaded to: {result['storage_bucket']}/{result['storage_path']}")
+    print(f"Inference run: {result['run_code']} ({result['run_id']})")
+    print(f"Facing count saved: {result['count']} productos")
 
 
 if __name__ == "__main__":

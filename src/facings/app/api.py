@@ -1,12 +1,154 @@
-"""FastAPI entrypoint for local inference."""
+"""FastAPI backend for the Henkel SOS v1 mobile capture flow.
+
+POST /api/captures: receive a photo, run the trained detector (with TTA),
+persist the capture to Supabase, return the count + boxes for the frontend
+to draw. GET /api/captures: list past captures for the history screen.
+
+V1 scope: single class "producto", no brand/SKU, no share-of-shelf.
+"""
 
 from __future__ import annotations
 
-from fastapi import FastAPI
+from contextlib import asynccontextmanager
 
-app = FastAPI(title="Henkel SOS")
+from fastapi import FastAPI, Form, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+
+from facings.data.upload_photos_to_supabase import (
+    DEFAULT_BUCKET,
+    DEFAULT_CATEGORY,
+    DEFAULT_EXHIBITION_TYPE,
+    persist_capture,
+    signed_photo_url,
+)
+from facings.db.supabase_client import get_supabase_client
+from facings.detection import model_registry
+from facings.detection.inference_service import decode_upload, load_detector, run_inference
+
+CORS_ORIGINS = ["http://localhost:3000"]
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Resolved once here (not per-request) so app.state stays consistent with
+    # what was actually loaded into memory, even if the registry's pointer
+    # changes on disk later (promoting a new model requires restarting this
+    # process to pick it up).
+    app.state.model_weights_path = model_registry.get_active_weights("detector")
+    app.state.model_round = model_registry.get_active_round("detector")
+    app.state.model = load_detector(app.state.model_weights_path)
+    yield
+
+
+app = FastAPI(title="Henkel SOS", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_methods=["GET", "POST"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.post("/api/captures")
+def create_capture(
+    photo: UploadFile,
+    store_name: str = Form(...),
+    exhibition_type: str = Form(DEFAULT_EXHIBITION_TYPE),
+    category: str = Form(DEFAULT_CATEGORY),
+) -> dict:
+    photo_bytes = photo.file.read()
+    if not photo_bytes:
+        raise HTTPException(status_code=400, detail="Empty photo upload.")
+
+    try:
+        image = decode_upload(photo_bytes)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Could not read image: {exc}") from exc
+
+    inference = run_inference(
+        app.state.model, image,
+        weights_path=app.state.model_weights_path,
+        model_round=app.state.model_round,
+    )
+
+    client = get_supabase_client(use_service_role=True)
+    try:
+        capture = persist_capture(
+            client,
+            store_name=store_name,
+            photo_bytes=photo_bytes,
+            photo_filename=photo.filename or "capture.jpg",
+            width=inference["image"]["width"],
+            height=inference["image"]["height"],
+            count=inference["results"]["total_products_detected"],
+            detection_run_metadata=inference["run_metadata"],
+            exhibition_type=exhibition_type,
+            category=category,
+            bucket=DEFAULT_BUCKET,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Could not save capture to Supabase: {exc}") from exc
+
+    return {
+        "capture": {
+            "session_id": capture["session_id"],
+            "session_code": capture["session_code"],
+            "photo_id": capture["photo_id"],
+            "store_id": capture["store_id"],
+            "store_name": capture["store_name"],
+            "captured_at": capture["captured_at"],
+        },
+        "run_metadata": inference["run_metadata"],
+        "image": inference["image"],
+        "results": inference["results"],
+        "detections": inference["detections"],
+    }
+
+
+@app.get("/api/captures")
+def list_captures(limit: int = 20) -> dict:
+    client = get_supabase_client(use_service_role=True)
+    try:
+        response = (
+            client.table("capture_sessions")
+            .select(
+                "id, session_code, capture_started_at, stores(store_name), "
+                "photos(storage_bucket, storage_path), inference_runs(facing_counts(count))"
+            )
+            .order("capture_started_at", desc=True)
+            .limit(limit)
+            .execute()
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Could not query Supabase: {exc}") from exc
+
+    captures = []
+    for row in response.data:
+        photos = row.get("photos") or []
+        runs = row.get("inference_runs") or []
+        total_count = sum(
+            fc["count"] for run in runs for fc in (run.get("facing_counts") or [])
+        )
+
+        thumbnail_url = None
+        if photos:
+            thumbnail_url = signed_photo_url(
+                client, photos[0]["storage_bucket"], photos[0]["storage_path"]
+            )
+
+        store = row.get("stores") or {}
+        captures.append({
+            "session_id": row["id"],
+            "session_code": row["session_code"],
+            "store_name": store.get("store_name", "Tienda desconocida"),
+            "captured_at": row["capture_started_at"],
+            "total_count": total_count,
+            "thumbnail_url": thumbnail_url,
+        })
+
+    return {"captures": captures}

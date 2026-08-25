@@ -1,0 +1,17 @@
+{
+  "model_type": "detector",
+  "round": "round3_yolo11s",
+  "weights_path": "runs/detect/runs/detection/yolo11s_producto_bootstrap_round3/weights/best.pt",
+  "promoted_at": "2026-08-07T18:27:32Z",
+  "metrics": {
+    "precision": 0.71588,
+    "recall": 0.74861,
+    "map50": 0.78852,
+    "map50_95": 0.66737
+  },
+  "git_commit": "bd60d3c9bd1561614508e6a598b9494e7a64aeb8",
+  "trained_on": {
+    "num_train_images": 155,
+    "config": "configs/detection_yolo11s_bootstrap_round3.yaml"
+  }
+}

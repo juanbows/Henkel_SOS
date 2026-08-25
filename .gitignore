@@ -47,6 +47,7 @@ wandb/
 !data/raw/metadata/skus.csv
 !data/raw/metadata/photos.csv
 !data/raw/metadata/annotation_policy.md
+!data/raw/metadata/urls-imagenes-skus.csv
 !data/interim/
 !data/interim/crops/
 !data/interim/cvat_exports/
@@ -59,6 +60,7 @@ wandb/
 !data/**/.gitkeep
 !runs/
 !runs/detection/
+!runs/detection/active_model.json
 !runs/recognition/
 !runs/reports/
 !runs/**/.gitkeep
