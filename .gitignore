@@ -43,6 +43,7 @@ wandb/
 !data/raw/
 !data/raw/photos/
 !data/raw/packshots/
+!data/raw/packshots/**
 !data/raw/metadata/
 !data/raw/metadata/skus.csv
 !data/raw/metadata/photos.csv
@@ -50,12 +51,17 @@ wandb/
 !data/raw/metadata/urls-imagenes-skus.csv
 !data/interim/
 !data/interim/crops/
+!data/interim/crops/pending/
+!data/interim/crops/pending/**
+!data/interim/crops/validated/
+!data/interim/crops/validated/**
 !data/interim/cvat_exports/
 !data/interim/normalized_photos/
 !data/processed/
 !data/processed/detection_yolo/
 !data/processed/recognition/
 !data/processed/gallery/
+!data/processed/gallery/**
 !data/splits/
 !data/**/.gitkeep
 !runs/
