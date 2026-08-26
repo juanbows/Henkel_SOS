@@ -55,6 +55,10 @@ wandb/
 !data/interim/crops/pending/**
 !data/interim/crops/validated/
 !data/interim/crops/validated/**
+!data/interim/crops/rejected/
+!data/interim/crops/rejected/**
+!data/interim/crops/claude_labels.csv
+!data/interim/crops/validation_log.csv
 !data/interim/cvat_exports/
 !data/interim/normalized_photos/
 !data/processed/
