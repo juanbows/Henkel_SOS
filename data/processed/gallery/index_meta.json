@@ -4,5 +4,5 @@
   "image_size": 224,
   "embedding_dim": 768,
   "faiss_metric": "inner_product",
-  "num_vectors": 289
+  "num_vectors": 276
 }

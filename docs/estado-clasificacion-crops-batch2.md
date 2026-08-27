@@ -44,3 +44,15 @@ Igual que en el lote 1: los crops más chicos (muchos <100px de ancho, estante m
 `claude_labels_batch2.csv` es un archivo aparte — no tocó `manifest.csv` ni movió ningún crop de `nuevos_crops/`. Antes de usar esto para `build_gallery.py` / `train_embeddings.py`, alguien tiene que:
 1. Revisar los 458+194 crops con marca (legible + probable) y confirmar/corregir en `crop_review.py`, moviéndolos a `data/interim/crops/validated/<sku_id>/`.
 2. Decidir qué `sku_id` usar para las líneas de producto nuevas identificadas aquí que no están en `data/raw/metadata/skus.csv` todavía (ej. Sika SikaFlex-415, Afix Pegadit, Sista FT101, Soudal Fix All, etc. — son productos reales pero no tienen fila en el catálogo de SKUs).
+
+## Corrección de la galería (post-revisión)
+
+Al revisar el bucket `predicted` (score FAISS ≥0.6) contra las fotos de referencia reales, encontré que varias SKUs grandes tenían tasas de acierto muy bajas — no por mala revisión, sino porque sus **fotos de referencia en la galería eran malas** (packs promocionales, gráficos publicitarios, una imagen de prueba/distractor). Ejemplo peor: SKU `3039298` (Sista Duroplus) solo acertaba ~7% porque su foto de referencia era un pack de 4 unidades con leyenda "Pague 3 Lleve 4", no un producto individual.
+
+**Corregido:**
+- Desactivadas 6 SKUs sin foto de referencia limpia disponible: `3039296`, `3039297`, `3039298`, `3039299`, `MAESTRAL_ADHESIVO`, `584981`.
+- Sacadas 2 fotos publicitarias (dejando la foto de producto limpia) de `704981` y `562711`.
+- Galería reconstruida (289→276 imágenes, 131→125 SKUs activos) y FAISS re-indexado.
+- Re-clasificados los ~19,209 crops de ambos lotes contra el índice corregido: 330 que antes estaban falsamente en `predicted` (alta confianza pero incorrectos) ahora caen honestamente en `low_confidence`/`unknown`. `manifest.csv` de ambos lotes actualizado con las sugerencias corregidas.
+
+**Limitación que NO se arregla con esto:** SKUs con foto de referencia limpia pero que aun así confunden por forma genérica de envase (ej. `686514`, `493219` — tubos cilíndricos con boquilla, silueta compartida por muchas marcas). Eso necesita múltiples ángulos de referencia por SKU o fine-tuning, no una mejor foto.

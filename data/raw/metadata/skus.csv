@@ -1,7 +1,7 @@
 sku_id,brand,line,product_name,presentation,barcode,status,notes
 TOPEX_MADERA,Topex,,Adhesivo multiusos / cemento de contacto,,,active,Recorte manual real desde fotos de prueba (test de reconocimiento)
 AFIX_PL285,Afix,PL285,Pegante para todo uso,,,active,Recorte manual real desde fotos de prueba (test de reconocimiento)
-MAESTRAL_ADHESIVO,Maestral,,Adhesivo para grama sintetica,,,active,Recorte manual real desde fotos de prueba (test de reconocimiento) - caso facil/distractor
+MAESTRAL_ADHESIVO,Maestral,,Adhesivo para grama sintetica,,,inactive,"Recorte manual real desde fotos de prueba (test de reconocimiento) - caso facil/distractor | Desactivado: foto de referencia no es un producto individual limpio (pack promocional / grafico publicitario / imagen no relacionada), generaba falsos positivos de alta confianza en FAISS."
 10018,Competencia (sin identificar),,,,,active,Packshot descargado del CDN Homecenter/Falabella (codigo 10018); falta enriquecer marca especifica/linea/nombre real del producto.
 117689,Competencia (sin identificar),,,,,active,Packshot descargado del CDN Homecenter/Falabella (codigo 117689); falta enriquecer marca especifica/linea/nombre real del producto.
 138765,Competencia (sin identificar),,,,,active,Packshot descargado del CDN Homecenter/Falabella (codigo 138765); falta enriquecer marca especifica/linea/nombre real del producto.
@@ -30,10 +30,10 @@ MAESTRAL_ADHESIVO,Maestral,,Adhesivo para grama sintetica,,,active,Recorte manua
 3027880,Henkel,,,,,active,Packshot descargado del CDN Homecenter/Falabella (codigo 3027880); falta enriquecer marca especifica/linea/nombre real del producto.
 3038609,Competencia (sin identificar),,,,,active,Packshot descargado del CDN Homecenter/Falabella (codigo 3038609); falta enriquecer marca especifica/linea/nombre real del producto.
 3038610,Competencia (sin identificar),,,,,active,Packshot descargado del CDN Homecenter/Falabella (codigo 3038610); falta enriquecer marca especifica/linea/nombre real del producto.
-3039296,Henkel,,,,,active,Packshot descargado del CDN Homecenter/Falabella (codigo 3039296); falta enriquecer marca especifica/linea/nombre real del producto.
-3039297,Henkel,,,,,active,Packshot descargado del CDN Homecenter/Falabella (codigo 3039297); falta enriquecer marca especifica/linea/nombre real del producto.
-3039298,Henkel,,,,,active,Packshot descargado del CDN Homecenter/Falabella (codigo 3039298); falta enriquecer marca especifica/linea/nombre real del producto.
-3039299,Henkel,,,,,active,Packshot descargado del CDN Homecenter/Falabella (codigo 3039299); falta enriquecer marca especifica/linea/nombre real del producto.
+3039296,Henkel,,,,,inactive,"Packshot descargado del CDN Homecenter/Falabella (codigo 3039296); falta enriquecer marca especifica/linea/nombre real del producto. | Desactivado: foto de referencia no es un producto individual limpio (pack promocional / grafico publicitario / imagen no relacionada), generaba falsos positivos de alta confianza en FAISS."
+3039297,Henkel,,,,,inactive,"Packshot descargado del CDN Homecenter/Falabella (codigo 3039297); falta enriquecer marca especifica/linea/nombre real del producto. | Desactivado: foto de referencia no es un producto individual limpio (pack promocional / grafico publicitario / imagen no relacionada), generaba falsos positivos de alta confianza en FAISS."
+3039298,Henkel,,,,,inactive,"Packshot descargado del CDN Homecenter/Falabella (codigo 3039298); falta enriquecer marca especifica/linea/nombre real del producto. | Desactivado: foto de referencia no es un producto individual limpio (pack promocional / grafico publicitario / imagen no relacionada), generaba falsos positivos de alta confianza en FAISS."
+3039299,Henkel,,,,,inactive,"Packshot descargado del CDN Homecenter/Falabella (codigo 3039299); falta enriquecer marca especifica/linea/nombre real del producto. | Desactivado: foto de referencia no es un producto individual limpio (pack promocional / grafico publicitario / imagen no relacionada), generaba falsos positivos de alta confianza en FAISS."
 3048478,Competencia (sin identificar),,,,,active,Packshot descargado del CDN Homecenter/Falabella (codigo 3048478); falta enriquecer marca especifica/linea/nombre real del producto.
 3048479,Competencia (sin identificar),,,,,active,Packshot descargado del CDN Homecenter/Falabella (codigo 3048479); falta enriquecer marca especifica/linea/nombre real del producto.
 305517,Henkel,,,,,active,Packshot descargado del CDN Homecenter/Falabella (codigo 305517); falta enriquecer marca especifica/linea/nombre real del producto.
@@ -78,7 +78,7 @@ MAESTRAL_ADHESIVO,Maestral,,Adhesivo para grama sintetica,,,active,Recorte manua
 554870,Competencia (sin identificar),,,,,active,Packshot descargado del CDN Homecenter/Falabella (codigo 554870); falta enriquecer marca especifica/linea/nombre real del producto.
 558649,Henkel,,,,,active,Packshot descargado del CDN Homecenter/Falabella (codigo 558649); falta enriquecer marca especifica/linea/nombre real del producto.
 562711,Henkel,,,,,active,Packshot descargado del CDN Homecenter/Falabella (codigo 562711); falta enriquecer marca especifica/linea/nombre real del producto.
-584981,Competencia (sin identificar),,,,,active,Packshot descargado del CDN Homecenter/Falabella (codigo 584981); falta enriquecer marca especifica/linea/nombre real del producto.
+584981,Competencia (sin identificar),,,,,inactive,"Packshot descargado del CDN Homecenter/Falabella (codigo 584981); falta enriquecer marca especifica/linea/nombre real del producto. | Desactivado: foto de referencia no es un producto individual limpio (pack promocional / grafico publicitario / imagen no relacionada), generaba falsos positivos de alta confianza en FAISS."
 61770,Henkel,,,,,active,Packshot descargado del CDN Homecenter/Falabella (codigo 61770); falta enriquecer marca especifica/linea/nombre real del producto.
 658459,Competencia (sin identificar),,,,,active,Packshot descargado del CDN Homecenter/Falabella (codigo 658459); falta enriquecer marca especifica/linea/nombre real del producto.
 66448,Henkel,,,,,active,Packshot descargado del CDN Homecenter/Falabella (codigo 66448); falta enriquecer marca especifica/linea/nombre real del producto.

@@ -65,14 +65,6 @@ image_id,sku_id,brand,line,product_name,source,image_path,sku_status
 3038609__packshot__0002,3038609,Competencia (sin identificar),,,packshot,data/processed/gallery/images/3038609/3038609__packshot__0002.webp,active
 3038610__packshot__0001,3038610,Competencia (sin identificar),,,packshot,data/processed/gallery/images/3038610/3038610__packshot__0001.webp,active
 3038610__packshot__0002,3038610,Competencia (sin identificar),,,packshot,data/processed/gallery/images/3038610/3038610__packshot__0002.webp,active
-3039296__packshot__0001,3039296,Henkel,,,packshot,data/processed/gallery/images/3039296/3039296__packshot__0001.webp,active
-3039296__packshot__0002,3039296,Henkel,,,packshot,data/processed/gallery/images/3039296/3039296__packshot__0002.webp,active
-3039297__packshot__0001,3039297,Henkel,,,packshot,data/processed/gallery/images/3039297/3039297__packshot__0001.webp,active
-3039297__packshot__0002,3039297,Henkel,,,packshot,data/processed/gallery/images/3039297/3039297__packshot__0002.webp,active
-3039298__packshot__0001,3039298,Henkel,,,packshot,data/processed/gallery/images/3039298/3039298__packshot__0001.webp,active
-3039298__packshot__0002,3039298,Henkel,,,packshot,data/processed/gallery/images/3039298/3039298__packshot__0002.webp,active
-3039299__packshot__0001,3039299,Henkel,,,packshot,data/processed/gallery/images/3039299/3039299__packshot__0001.webp,active
-3039299__packshot__0002,3039299,Henkel,,,packshot,data/processed/gallery/images/3039299/3039299__packshot__0002.webp,active
 3048478__packshot__0001,3048478,Competencia (sin identificar),,,packshot,data/processed/gallery/images/3048478/3048478__packshot__0001.webp,active
 3048478__packshot__0002,3048478,Competencia (sin identificar),,,packshot,data/processed/gallery/images/3048478/3048478__packshot__0002.webp,active
 3048479__packshot__0001,3048479,Competencia (sin identificar),,,packshot,data/processed/gallery/images/3048479/3048479__packshot__0001.webp,active
@@ -181,9 +173,6 @@ image_id,sku_id,brand,line,product_name,source,image_path,sku_status
 558649__packshot__0001,558649,Henkel,,,packshot,data/processed/gallery/images/558649/558649__packshot__0001.webp,active
 558649__packshot__0002,558649,Henkel,,,packshot,data/processed/gallery/images/558649/558649__packshot__0002.webp,active
 562711__packshot__0001,562711,Henkel,,,packshot,data/processed/gallery/images/562711/562711__packshot__0001.webp,active
-562711__packshot__0002,562711,Henkel,,,packshot,data/processed/gallery/images/562711/562711__packshot__0002.webp,active
-584981__packshot__0001,584981,Competencia (sin identificar),,,packshot,data/processed/gallery/images/584981/584981__packshot__0001.webp,active
-584981__packshot__0002,584981,Competencia (sin identificar),,,packshot,data/processed/gallery/images/584981/584981__packshot__0002.webp,active
 61770__packshot__0001,61770,Henkel,,,packshot,data/processed/gallery/images/61770/61770__packshot__0001.webp,active
 61770__packshot__0002,61770,Henkel,,,packshot,data/processed/gallery/images/61770/61770__packshot__0002.webp,active
 61770__packshot__0003,61770,Henkel,,,packshot,data/processed/gallery/images/61770/61770__packshot__0003.webp,active
@@ -208,7 +197,6 @@ image_id,sku_id,brand,line,product_name,source,image_path,sku_status
 694945__packshot__0001,694945,Competencia (sin identificar),,,packshot,data/processed/gallery/images/694945/694945__packshot__0001.webp,active
 694945__packshot__0002,694945,Competencia (sin identificar),,,packshot,data/processed/gallery/images/694945/694945__packshot__0002.webp,active
 704981__packshot__0001,704981,Competencia (sin identificar),,,packshot,data/processed/gallery/images/704981/704981__packshot__0001.webp,active
-704981__packshot__0002,704981,Competencia (sin identificar),,,packshot,data/processed/gallery/images/704981/704981__packshot__0002.webp,active
 711307__packshot__0001,711307,Competencia (sin identificar),,,packshot,data/processed/gallery/images/711307/711307__packshot__0001.webp,active
 711307__packshot__0002,711307,Competencia (sin identificar),,,packshot,data/processed/gallery/images/711307/711307__packshot__0002.webp,active
 726682__packshot__0001,726682,Henkel,,,packshot,data/processed/gallery/images/726682/726682__packshot__0001.webp,active
@@ -286,5 +274,4 @@ image_id,sku_id,brand,line,product_name,source,image_path,sku_status
 97214__packshot__0001,97214,Competencia (sin identificar),,,packshot,data/processed/gallery/images/97214/97214__packshot__0001.webp,active
 97214__packshot__0002,97214,Competencia (sin identificar),,,packshot,data/processed/gallery/images/97214/97214__packshot__0002.webp,active
 AFIX_PL285__packshot__0001,AFIX_PL285,Afix,PL285,Pegante para todo uso,packshot,data/processed/gallery/images/AFIX_PL285/AFIX_PL285__packshot__0001.jpg,active
-MAESTRAL_ADHESIVO__packshot__0001,MAESTRAL_ADHESIVO,Maestral,,Adhesivo para grama sintetica,packshot,data/processed/gallery/images/MAESTRAL_ADHESIVO/MAESTRAL_ADHESIVO__packshot__0001.jpg,active
 TOPEX_MADERA__packshot__0001,TOPEX_MADERA,Topex,,Adhesivo multiusos / cemento de contacto,packshot,data/processed/gallery/images/TOPEX_MADERA/TOPEX_MADERA__packshot__0001.jpg,active
