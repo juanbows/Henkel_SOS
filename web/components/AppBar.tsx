@@ -1,5 +1,7 @@
 "use client";
 
+import { History } from "lucide-react";
+
 export function AppBar({ onHistoryClick }: { onHistoryClick: () => void }) {
   return (
     <div className="appbar">
@@ -10,7 +12,8 @@ export function AppBar({ onHistoryClick }: { onHistoryClick: () => void }) {
       </div>
       <div className="appbar-right">
         <button type="button" className="link-btn" onClick={onHistoryClick}>
-          ↻ Historial
+          <History size={13} strokeWidth={2.5} />
+          Historial
         </button>
       </div>
     </div>

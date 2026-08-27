@@ -1,3 +1,4 @@
+import { CheckCircle2, Lock, RotateCcw } from "lucide-react";
 import type { CaptureResponse } from "@/lib/types";
 
 function formatDateTime(iso: string): string {
@@ -50,7 +51,10 @@ export function ResultScreen({
       <div className="count-card">
         <span className="num mono">{results.total_products_detected}</span>
         <span className="lbl">
-          <b>productos detectados</b>
+          <b>
+            <CheckCircle2 size={13} style={{ verticalAlign: -2, marginRight: 4, color: "var(--ok-text)" }} />
+            productos detectados
+          </b>
           <span>
             Detección por presencia física en estante.
             {meanConfidence !== null ? ` Confianza promedio ${Math.round(meanConfidence * 100)}%.` : ""}
@@ -78,7 +82,16 @@ export function ResultScreen({
         </ul>
       </div>
 
+      <div className="soon-card">
+        <Lock size={16} className="icon" />
+        <div>
+          <b>Identificación por marca y SKU</b>
+          <p>Próximamente en v2 — esta versión solo cuenta presencia, sin distinguir producto.</p>
+        </div>
+      </div>
+
       <button type="button" className="btn btn-primary" onClick={onReset} style={{ marginTop: 8 }}>
+        <RotateCcw size={15} />
         Tomar otra foto (Reiniciar)
       </button>
     </>

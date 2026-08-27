@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AlertTriangle, Camera, Upload } from "lucide-react";
 
 export function CaptureScreen({
   onSubmit,
@@ -27,14 +28,21 @@ export function CaptureScreen({
       <p className="screen-sub">Captura de adhesivos y selladores para conteo automático.</p>
 
       <div className="capture-card">
-        <div className="cam-icon" />
+        <div className="cam-icon">
+          <Camera size={22} strokeWidth={2} />
+        </div>
         <p className="ct">Conteo en un solo paso</p>
         <p className="cs">
           Fotografía la estantería de frente. El detector identifica cada frente visible.
         </p>
       </div>
 
-      {error && <div className="error-box">{error}</div>}
+      {error && (
+        <div className="error-box" style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+          <AlertTriangle size={16} style={{ flex: "none", marginTop: 1 }} />
+          <span>{error}</span>
+        </div>
+      )}
 
       <label className="field-label" htmlFor="store-name">
         Establecimiento
@@ -50,7 +58,8 @@ export function CaptureScreen({
 
       {previewUrl && <img className="photo-preview" src={previewUrl} alt="Foto seleccionada" />}
 
-      <label className="photo-picker">
+      <label className="photo-picker" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+        <Camera size={16} />
         {file ? "Cambiar foto" : "Tomar foto de la góndola"}
         <input
           type="file"
@@ -59,7 +68,11 @@ export function CaptureScreen({
           onChange={(event) => handleFile(event.target.files?.[0] ?? null)}
         />
       </label>
-      <label className="photo-picker" style={{ fontWeight: 600, fontSize: 13 }}>
+      <label
+        className="photo-picker"
+        style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontWeight: 600, fontSize: 13 }}
+      >
+        <Upload size={14} />
         o subir desde galería
         <input
           type="file"

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AlertTriangle, Plus } from "lucide-react";
 import { ApiError, listCaptures } from "@/lib/api";
 import type { CaptureListItem } from "@/lib/types";
 
@@ -37,7 +38,12 @@ export function HistoryScreen({ onNewCapture }: { onNewCapture: () => void }) {
       <h1 className="screen-title">Historial de capturas</h1>
       <p className="screen-sub">Registro de auditorías de estante almacenadas.</p>
 
-      {error && <div className="error-box">{error}</div>}
+      {error && (
+        <div className="error-box" style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+          <AlertTriangle size={16} style={{ flex: "none", marginTop: 1 }} />
+          <span>{error}</span>
+        </div>
+      )}
       {!error && captures === null && <div className="info-box">Cargando…</div>}
       {!error && captures !== null && captures.length === 0 && (
         <div className="info-box">Todavía no hay capturas registradas.</div>
@@ -71,7 +77,8 @@ export function HistoryScreen({ onNewCapture }: { onNewCapture: () => void }) {
         onClick={onNewCapture}
         style={{ marginTop: 18 }}
       >
-        + Nueva auditoría de góndola
+        <Plus size={16} />
+        Nueva auditoría de góndola
       </button>
     </>
   );
