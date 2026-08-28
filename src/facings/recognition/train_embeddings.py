@@ -170,12 +170,25 @@ def main() -> None:
 
         if val_acc > best_val_acc:
             best_val_acc = val_acc
-            torch.save(model.state_dict(), project_dir / "best.pt")
+            # Save only the trained part. With --freeze-backbone (the default), that's
+            # just model.head (~7K params, a few KB) -- the backbone is still exactly
+            # the stock pretrained weights, re-downloadable via timm, no need to ship a
+            # 107MB full checkpoint (which GitHub's 100MB hard limit would reject anyway).
+            state = model.head.state_dict() if args.freeze_backbone else model.state_dict()
+            torch.save(state, project_dir / "best.pt")
 
     (project_dir / "classes.json").write_text(json.dumps(classes, indent=2), encoding="utf-8")
     (project_dir / "history.json").write_text(json.dumps(history, indent=2), encoding="utf-8")
+    (project_dir / "model_meta.json").write_text(
+        json.dumps({"backbone": config["backbone"], "head_only_checkpoint": args.freeze_backbone}, indent=2),
+        encoding="utf-8",
+    )
 
-    model.load_state_dict(torch.load(project_dir / "best.pt", map_location=device))
+    best_state = torch.load(project_dir / "best.pt", map_location=device)
+    if args.freeze_backbone:
+        model.head.load_state_dict(best_state)
+    else:
+        model.load_state_dict(best_state)
     cm = confusion_matrix(model, val_loader, device, num_classes)
     cm_lines = ["," + ",".join(classes)]
     for i, row in enumerate(cm.tolist()):

@@ -1,0 +1,4 @@
+{
+  "backbone": "convnext_tiny",
+  "head_only_checkpoint": true
+}

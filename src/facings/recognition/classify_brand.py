@@ -23,9 +23,19 @@ IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 
 def load_model(checkpoint_dir: Path, device: str) -> tuple[torch.nn.Module, list[str]]:
     classes = json.loads((checkpoint_dir / "classes.json").read_text(encoding="utf-8"))
-    model = timm.create_model("convnext_tiny", pretrained=False, num_classes=len(classes))
+    meta_path = checkpoint_dir / "model_meta.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {"backbone": "convnext_tiny", "head_only_checkpoint": True}
+
+    # head_only_checkpoint: best.pt only has the trained classification head (a few KB) --
+    # the backbone is unmodified stock pretrained weights, loaded fresh via timm. See
+    # train_embeddings.py's save logic for why (avoids a 107MB checkpoint for ~7K trained params).
+    pretrained_backbone = meta["head_only_checkpoint"]
+    model = timm.create_model(meta["backbone"], pretrained=pretrained_backbone, num_classes=len(classes))
     state_dict = torch.load(checkpoint_dir / "best.pt", map_location=device)
-    model.load_state_dict(state_dict)
+    if meta["head_only_checkpoint"]:
+        model.head.load_state_dict(state_dict)
+    else:
+        model.load_state_dict(state_dict)
     model.to(device)
     model.eval()
     return model, classes
