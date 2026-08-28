@@ -75,6 +75,11 @@ wandb/
 !runs/detection/
 !runs/detection/active_model.json
 !runs/recognition/
+!runs/recognition/convnext_tiny_sku_embeddings/
+!runs/recognition/convnext_tiny_sku_embeddings/classes.json
+!runs/recognition/convnext_tiny_sku_embeddings/history.json
+!runs/recognition/convnext_tiny_sku_embeddings/confusion_matrix.csv
 !runs/reports/
+!runs/reports/**/*.csv
 !runs/**/.gitkeep
 !runs/**/.gitkeep
