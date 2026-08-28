@@ -1,16 +1,22 @@
 """FastAPI backend for the Henkel SOS v1 mobile capture flow.
 
-POST /api/captures: receive a photo, run the trained detector (with TTA),
-persist the capture to Supabase, return the count + boxes for the frontend
-to draw. GET /api/captures: list past captures for the history screen.
+POST /api/captures: receive a photo, run the trained detector (with TTA)
+plus the bootstrap brand classifier, persist the capture (+ share-of-shelf)
+to Supabase, return the count + boxes + brand share for the frontend to
+draw. GET /api/captures: list past captures for the history screen.
 
-V1 scope: single class "producto", no brand/SKU, no share-of-shelf.
+Scope: single-class "producto" detection + brand-level classification
+(Sika/Sista/Afix/Topex/Pattex/Soudal/Pega Stic) via a bootstrap fine-tune,
+NOT exact SKU. See runs/recognition/convnext_tiny_sku_embeddings/history.json
+for real accuracy numbers -- this is a first pass, not a polished model.
 """
 
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
+import torch
 from fastapi import FastAPI, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -24,8 +30,11 @@ from facings.data.upload_photos_to_supabase import (
 from facings.db.supabase_client import get_supabase_client
 from facings.detection import model_registry
 from facings.detection.inference_service import decode_upload, load_detector, run_inference
+from facings.recognition.classify_brand import aggregate_share, build_transform, classify_detections, load_model
 
 CORS_ORIGINS = ["http://localhost:3000"]
+BRAND_CHECKPOINT_DIR = Path("runs/recognition/convnext_tiny_sku_embeddings")
+BRAND_MIN_CONFIDENCE = 0.0  # report the top-1 guess as-is; the frontend shows confidence per box
 
 
 @asynccontextmanager
@@ -37,6 +46,10 @@ async def lifespan(app: FastAPI):
     app.state.model_weights_path = model_registry.get_active_weights("detector")
     app.state.model_round = model_registry.get_active_round("detector")
     app.state.model = load_detector(app.state.model_weights_path)
+
+    app.state.brand_device = "cuda" if torch.cuda.is_available() else "cpu"
+    app.state.brand_model, app.state.brand_classes = load_model(BRAND_CHECKPOINT_DIR, app.state.brand_device)
+    app.state.brand_transform = build_transform()
     yield
 
 
@@ -76,6 +89,15 @@ def create_capture(
         model_round=app.state.model_round,
     )
 
+    brand_results = classify_detections(
+        app.state.brand_model, app.state.brand_classes, app.state.brand_transform,
+        image, inference["detections"], app.state.brand_device,
+    )
+    for det, brand in zip(inference["detections"], brand_results):
+        det["brand"] = brand["brand"]
+        det["brand_confidence"] = brand["confidence"]
+    brand_share = aggregate_share(brand_results, BRAND_MIN_CONFIDENCE)
+
     client = get_supabase_client(use_service_role=True)
     try:
         capture = persist_capture(
@@ -90,6 +112,7 @@ def create_capture(
             exhibition_type=exhibition_type,
             category=category,
             bucket=DEFAULT_BUCKET,
+            brand_share=brand_share,
         )
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Could not save capture to Supabase: {exc}") from exc
@@ -107,6 +130,7 @@ def create_capture(
         "image": inference["image"],
         "results": inference["results"],
         "detections": inference["detections"],
+        "brand_share": brand_share,
     }
 
 

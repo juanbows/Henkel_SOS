@@ -1,10 +1,12 @@
-"""Upload a captured gondola photo and its generic 'producto' count to Supabase.
+"""Upload a captured gondola photo, its generic 'producto' count, and (if
+provided) a brand-level share-of-shelf breakdown to Supabase.
 
-V1 scope (per project decision): only touches capture_sessions, photos, and
-facing_counts (with sku_id/brand left NULL, meaning "generic count, no brand
-attribution yet"). Does NOT write detections/sku_predictions/model_versions
-rows — that per-box, per-brand pipeline is out of scope until the SKU
-catalog and recognizer are production-ready (see docs/diseno-recoleccion-datos-supabase.md).
+Touches capture_sessions, photos, facing_counts (sku_id still NULL -- no
+exact-SKU attribution yet), and share_of_shelf (one row per brand + one per
+producer, when brand_share is passed in). Does NOT write detections/
+sku_predictions/model_versions rows — that per-box, per-SKU pipeline is out
+of scope until the SKU catalog and recognizer are production-ready (see
+docs/diseno-recoleccion-datos-supabase.md).
 
 persist_capture() is the shared core used both by this CLI and by the
 FastAPI backend (src/facings/app/api.py) — one code path, no duplication.
@@ -93,6 +95,7 @@ def persist_capture(
     category: str = DEFAULT_CATEGORY,
     bucket: str = DEFAULT_BUCKET,
     now: datetime | None = None,
+    brand_share: dict | None = None,
 ) -> dict:
     """Write one capture (session + photo + inference_run + facing_counts) to Supabase.
 
@@ -144,7 +147,8 @@ def persist_capture(
         "started_at": now.isoformat(),
         "finished_at": now.isoformat(),
         "params": detection_run_metadata or {"note": "count provided manually"},
-        "notes": "V1 bootstrap: generic 'producto' count only, no brand/SKU attribution yet.",
+        "notes": "Generic 'producto' count (facing_counts) + brand-level share of shelf "
+                 "(share_of_shelf, bootstrap classifier) -- no exact SKU attribution yet.",
     }).execute()
     run_id = run.data[0]["id"]
 
@@ -158,6 +162,23 @@ def persist_capture(
         "count": count,
         "uncertain_count": 0,
     }).execute()
+
+    if brand_share:
+        share_rows = []
+        for level, entities in (("brand", brand_share.get("by_brand", {})), ("producer", brand_share.get("by_producer", {}))):
+            for entity_code, d in entities.items():
+                share_rows.append({
+                    "inference_run_id": run_id,
+                    "store_id": store_id,
+                    "exhibition_type_code": exhibition_type,
+                    "photo_id": photo_id,
+                    "aggregation_level": level,
+                    "entity_code": entity_code,
+                    "total_facings": d["count"],
+                    "share_by_count": d["share_pct"] / 100.0,
+                })
+        if share_rows:
+            client.table("share_of_shelf").insert(share_rows).execute()
 
     return {
         "store_id": store_id,

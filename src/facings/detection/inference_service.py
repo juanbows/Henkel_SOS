@@ -24,9 +24,10 @@ DEFAULT_WEIGHTS = model_registry.FALLBACK_WEIGHTS["detector"]
 CLASS_NAME = "producto"
 
 KNOWN_LIMITATIONS = [
-    "Clase unica 'producto' - no identifica marca ni SKU individual todavia",
+    "Identifica marca (Sika/Sista/Afix/Topex/Pattex/Soudal/Pega Stic), no SKU exacto todavia",
+    "Clasificador de marca bootstrap (~76% de exactitud en validacion) - no es un modelo pulido",
     "Puede incluir falsos positivos sobre material grafico (posters, fotos ilustrativas)",
-    "No incluye agrupacion por fila/estante ni metricas de share-of-shelf",
+    "No incluye agrupacion por fila/estante dentro del share-of-shelf",
 ]
 
 

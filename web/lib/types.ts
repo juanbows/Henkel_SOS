@@ -7,12 +7,25 @@ export interface Detection {
   confidence: number;
   /** [center_x, center_y, width, height], each normalized 0-1 against the image. */
   bbox_normalized_cxcywh: [number, number, number, number];
+  /** Bootstrap brand classifier output — see run_metadata for accuracy caveats. */
+  brand: string;
+  brand_confidence: number;
 }
 
 export interface ConfidenceStats {
   min: number | null;
   max: number | null;
   mean: number | null;
+}
+
+export interface ShareEntry {
+  count: number;
+  share_pct: number;
+}
+
+export interface BrandShare {
+  by_brand: Record<string, ShareEntry>;
+  by_producer: Record<string, ShareEntry>;
 }
 
 export interface CaptureResponse {
@@ -38,6 +51,7 @@ export interface CaptureResponse {
     known_limitations: string[];
   };
   detections: Detection[];
+  brand_share: BrandShare;
 }
 
 export interface CaptureListItem {

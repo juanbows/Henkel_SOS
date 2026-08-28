@@ -20,6 +20,11 @@ from torchvision import transforms
 DEFAULT_CHECKPOINT_DIR = Path("runs/recognition/convnext_tiny_sku_embeddings")
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 
+BRAND_TO_PRODUCER = {
+    "Afix": "Henkel", "Sista": "Henkel", "Pattex": "Henkel", "Loctite": "Henkel",
+    "Sika": "Sika", "Topex": "Topex", "Soudal": "Soudal", "Pega Stic": "Pega Stic",
+}
+
 
 def load_model(checkpoint_dir: Path, device: str) -> tuple[torch.nn.Module, list[str]]:
     classes = json.loads((checkpoint_dir / "classes.json").read_text(encoding="utf-8"))
@@ -50,6 +55,15 @@ def build_transform(image_size: int = 224) -> transforms.Compose:
     ])
 
 
+def crop_box(image: Image.Image, cx: float, cy: float, w: float, h: float) -> Image.Image:
+    W, H = image.size
+    x1 = max(0, int((cx - w / 2) * W))
+    y1 = max(0, int((cy - h / 2) * H))
+    x2 = min(W, int((cx + w / 2) * W))
+    y2 = min(H, int((cy + h / 2) * H))
+    return image.crop((x1, y1, x2, y2))
+
+
 @torch.no_grad()
 def classify_images(model, classes: list[str], transform, images: list[Image.Image], device: str, batch_size: int = 32) -> list[dict]:
     results = []
@@ -62,6 +76,47 @@ def classify_images(model, classes: list[str], transform, images: list[Image.Ima
         for p, idx in zip(top_probs.tolist(), top_idx.tolist()):
             results.append({"brand": classes[idx], "confidence": round(p, 4)})
     return results
+
+
+def classify_detections(
+    model, classes: list[str], transform, image: Image.Image, detections: list[dict], device: str,
+) -> list[dict]:
+    """Crop each detection's box out of `image` and classify its brand.
+
+    `detections` is the list from inference_service.run_inference() -- each
+    needs a "bbox_normalized_cxcywh" key. Returns one {"brand", "confidence"}
+    per detection, same order, so callers can zip() them back together.
+    """
+    if not detections:
+        return []
+    crops = [crop_box(image, *det["bbox_normalized_cxcywh"]) for det in detections]
+    return classify_images(model, classes, transform, crops, device)
+
+
+def aggregate_share(
+    brand_results: list[dict], min_confidence: float = 0.0,
+) -> dict:
+    """Roll up per-detection brand predictions into brand and producer shares."""
+    brand_counts: dict[str, int] = {}
+    for r in brand_results:
+        label = r["brand"] if r["confidence"] >= min_confidence else "sin_clasificar"
+        brand_counts[label] = brand_counts.get(label, 0) + 1
+
+    producer_counts: dict[str, int] = {}
+    for brand, n in brand_counts.items():
+        producer = BRAND_TO_PRODUCER.get(brand, brand)
+        producer_counts[producer] = producer_counts.get(producer, 0) + n
+
+    total = sum(brand_counts.values())
+
+    def to_share_dict(counts: dict[str, int]) -> dict[str, dict]:
+        ordered = sorted(counts.items(), key=lambda kv: -kv[1])
+        return {
+            label: {"count": n, "share_pct": round(100 * n / total, 1) if total else 0.0}
+            for label, n in ordered
+        }
+
+    return {"by_brand": to_share_dict(brand_counts), "by_producer": to_share_dict(producer_counts)}
 
 
 def parse_args() -> argparse.Namespace:
