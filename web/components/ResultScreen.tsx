@@ -117,15 +117,6 @@ export function ResultScreen({
         </div>
       </div>
 
-      <div className="note">
-        <b>Alcance</b>
-        <ul>
-          {results.known_limitations.map((limitation) => (
-            <li key={limitation}>{limitation}</li>
-          ))}
-        </ul>
-      </div>
-
       <button type="button" className="btn btn-primary" onClick={onReset} style={{ marginTop: 8 }}>
         <RotateCcw size={15} />
         Tomar otra foto (Reiniciar)
