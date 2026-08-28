@@ -52,6 +52,10 @@ export interface CaptureResponse {
   };
   detections: Detection[];
   brand_share: BrandShare;
+  /** Set only for formats the browser can't render directly (HEIC/HEIF) --
+   * a JPEG re-encode of the same photo, base64, to use instead of the raw
+   * file's object URL (which silently renders as 0x0 for those formats). */
+  preview_image_base64: string | null;
 }
 
 export interface CaptureListItem {

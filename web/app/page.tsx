@@ -31,6 +31,12 @@ export default function Home() {
     setStage("processing");
     try {
       const response = await createCapture({ photo: file, photoFilename: file.name, storeName });
+      if (response.preview_image_base64) {
+        // Browser can't render the original format (HEIC/HEIF) -- swap in the
+        // server's JPEG re-encode instead of the raw file's (broken) object URL.
+        URL.revokeObjectURL(photoUrl!);
+        setPhotoUrl(`data:image/jpeg;base64,${response.preview_image_base64}`);
+      }
       setCaptureData(response);
       setStage("result");
     } catch (err) {
