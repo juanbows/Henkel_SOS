@@ -31,10 +31,47 @@ BRAND_ALIASES = {
     "PegaStic": "Pega Stic",
 }
 
+# Producer-level grouping. Project decision: share-of-shelf only needs "whose
+# product is this" (Henkel vs the competition), not the exact brand line -- and
+# collapsing Afix/Sista/Pattex into Henkel removes the within-Henkel confusions
+# that dominated the 7-class confusion matrix.
+BRAND_TO_PRODUCER = {
+    "Afix": "Henkel", "Sista": "Henkel", "Pattex": "Henkel", "Loctite": "Henkel",
+    "Sika": "Sika", "Topex": "Topex", "Soudal": "Soudal", "Pega Stic": "Pega Stic",
+}
+
+# The granularity the share-of-shelf report actually needs: Henkel / Afix / Sika,
+# with everything else pooled. "Otros" is not padding -- without it every Topex or
+# Soudal facing would be forced into one of the three reported buckets and inflate
+# it, which is exactly the error this level exists to avoid.
+BRAND_TO_REPORT = {
+    "Sista": "Henkel", "Pattex": "Henkel", "Loctite": "Henkel",
+    "Afix": "Afix",
+    "Sika": "Sika",
+}
+
+# Same reporting target, but Henkel's sub-brands stay separate during TRAINING.
+# "Henkel" is visually heterogeneous (teal Sista tubes, black/yellow Pattex
+# cartridges); asking one class to cover both hurts. Each sub-brand is coherent on
+# its own, so the model learns them better and REPORT_COLLAPSE folds them into
+# Henkel afterwards -- a Sista/Pattex mix-up is then free, both are Henkel anyway.
+BRAND_TO_REPORT_SPLIT = {
+    "Sista": "Sista", "Pattex": "Pattex", "Loctite": "Pattex",
+    "Afix": "Afix",
+    "Sika": "Sika",
+}
+REPORT_COLLAPSE = {"Sista": "Henkel", "Pattex": "Henkel"}
+
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--min-samples", type=int, default=30, help="Minimum labeled crops for a brand to become a class.")
+    parser.add_argument("--min-samples", type=int, default=30, help="Minimum labeled crops for a class to be kept.")
+    parser.add_argument(
+        "--level", choices=["brand", "producer", "report", "report_split"], default="report",
+        help="Class granularity. 'producer' (default) groups Afix/Sista/Pattex under Henkel -- "
+        "that's the granularity share-of-shelf actually needs, and it drops the within-Henkel "
+        "confusions. 'brand' keeps each brand line as its own class.",
+    )
     parser.add_argument("--val-size", type=float, default=0.15)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", type=Path, default=Path("data/processed/recognition"))
@@ -51,7 +88,7 @@ def normalize_brand(brand_text) -> str | None:
     return BRAND_ALIASES.get(brand, brand)
 
 
-def load_labeled_rows(labels_path: Path, crops_dir: Path) -> list[dict]:
+def load_labeled_rows(labels_path: Path, crops_dir: Path, level: str = "brand") -> list[dict]:
     rows = []
     for row in pd.read_csv(labels_path, dtype=str).to_dict("records"):
         if row.get("is_product") != "True":
@@ -59,6 +96,12 @@ def load_labeled_rows(labels_path: Path, crops_dir: Path) -> list[dict]:
         brand = normalize_brand(row.get("brand_text", ""))
         if brand is None:
             continue
+        if level == "producer":
+            brand = BRAND_TO_PRODUCER.get(brand, brand)
+        elif level == "report":
+            brand = BRAND_TO_REPORT.get(brand, "Otros")
+        elif level == "report_split":
+            brand = BRAND_TO_REPORT_SPLIT.get(brand, "Otros")
         crop_path = crops_dir / row["filename"]
         if not crop_path.exists():
             continue
@@ -78,7 +121,10 @@ def group_split(rows: list[dict], val_size: float, seed: int) -> tuple[list[dict
 def main() -> None:
     args = parse_args()
 
-    all_rows = load_labeled_rows(LOTE1_LABELS, LOTE1_CROPS_DIR) + load_labeled_rows(LOTE2_LABELS, LOTE2_CROPS_DIR)
+    all_rows = (
+        load_labeled_rows(LOTE1_LABELS, LOTE1_CROPS_DIR, args.level)
+        + load_labeled_rows(LOTE2_LABELS, LOTE2_CROPS_DIR, args.level)
+    )
     counts = Counter(r["brand"] for r in all_rows)
     kept_brands = {b for b, n in counts.items() if n >= args.min_samples}
     dropped_brands = {b: n for b, n in counts.items() if n < args.min_samples}

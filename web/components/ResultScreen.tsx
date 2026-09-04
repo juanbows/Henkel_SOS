@@ -11,10 +11,14 @@ function formatDateTime(iso: string): string {
   });
 }
 
+// Reporting classes the model predicts today (Henkel / Afix / Sika / Otros).
+// The individual brand names are kept so an older checkpoint still colours.
 const BRAND_COLORS: Record<string, string> = {
-  Sika: "#c62828",
-  Sista: "#00897b",
+  Henkel: "#e1000f",
   Afix: "#6a1b9a",
+  Sika: "#c62828",
+  Otros: "#78716c",
+  Sista: "#00897b",
   Topex: "#1565c0",
   Pattex: "#212121",
   Soudal: "#2e7d32",

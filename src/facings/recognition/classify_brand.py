@@ -20,9 +20,15 @@ from torchvision import transforms
 DEFAULT_CHECKPOINT_DIR = Path("runs/recognition/convnext_tiny_sku_embeddings")
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 
+# The classifier now predicts the reporting classes directly (Henkel / Afix /
+# Sika / Otros -- see build_brand_dataset.py --level report), so the producer
+# rollup is the identity. Afix stays its own bucket ON PURPOSE: folding it into
+# Henkel is exactly what this mapping used to do and what the report must not do.
 BRAND_TO_PRODUCER = {
-    "Afix": "Henkel", "Sista": "Henkel", "Pattex": "Henkel", "Loctite": "Henkel",
-    "Sika": "Sika", "Topex": "Topex", "Soudal": "Soudal", "Pega Stic": "Pega Stic",
+    "Henkel": "Henkel", "Afix": "Afix", "Sika": "Sika", "Otros": "Otros",
+    # Legacy 7-class outputs, in case an older checkpoint is loaded.
+    "Sista": "Henkel", "Pattex": "Henkel", "Loctite": "Henkel",
+    "Topex": "Otros", "Soudal": "Otros", "Pega Stic": "Otros",
 }
 
 
