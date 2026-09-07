@@ -1,0 +1,115 @@
+# Continuar el proyecto en otra máquina
+
+Estado al 2026-09-07. Todo lo que sigue está en el repo remoto; no hace falta
+copiar nada a mano entre máquinas.
+
+## Qué está en el repo y qué no
+
+| | Dónde | Nota |
+|---|---|---|
+| Fotos crudas de campo | `fotos train/`, `nuevos crops/`, `nuevasfotos/` | 306 fotos en total |
+| Crops revisados a mano | `data/interim/crops/pending/`, `nuevos_crops/` | ~19 000 archivos |
+| Veredictos humanos | `data/interim/crops/claude_labels*.csv` | 3142 con veredicto product / no-product |
+| Cajas de esos crops | `data/interim/crops/reviewed_boxes.csv` | coordenadas exactas, ver abajo |
+| Detector activo | `runs/detect/runs/detection/round5_clean/weights/best.pt` | 19 MB, es el que sirve la API |
+| Puntero de modelo | `runs/detection/active_model.json` | apunta al peso de arriba |
+| Clasificador de marcas | `runs/recognition/convnext_tiny_sku_embeddings/` | `best.pt` es solo la cabeza (~32 KB) |
+| **Fotos normalizadas** | *no está* | se regenera, ver paso 3 |
+| **Dataset YOLO** | *no está* | se regenera, ver paso 4 |
+| **Pesos de rondas rechazadas** | *no está* | round6_sept perdió; `docs/evaluacion-ronda6.md` dice por qué |
+
+Los secretos nunca se suben: `.env`, `web/.env.local` y `review-app/.env.local`
+están en `.gitignore`. En la máquina nueva se copian desde los `.example`
+correspondientes y se completan a mano.
+
+## Puesta en marcha
+
+```bash
+git clone https://github.com/juanbows/Henkel_SOS.git
+cd Henkel_SOS
+
+# 1. entorno de Python (necesita GPU NVIDIA para entrenar; inferencia anda en CPU, lenta)
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+python scripts/check_gpu.py
+
+# 2. secretos
+cp .env.example .env            # completar con las credenciales de Supabase
+cp web/.env.local.example web/.env.local
+
+# 3. regenerar las fotos normalizadas (306, ~2 min). Una corrida por carpeta de
+#    origen, en este orden: la numeración photo_NNNNNN depende de él, y los
+#    reviewed_boxes/claude_labels referencian esos nombres. El dedup por sha256
+#    (_hash_manifest.csv) hace que repetir una corrida sea inofensivo.
+python -m facings.data.normalize_photos --input "fotos train" \
+  --report runs/reports/normalize_photos_summary.csv
+python -m facings.data.normalize_photos --input "nuevos crops" \
+  --report runs/reports/normalize_photos_summary_batch3.csv
+python -m facings.data.normalize_photos --input nuevasfotos \
+  --report runs/reports/normalize_sept.csv
+
+# 4. regenerar el dataset de entrenamiento (solo si vas a entrenar, ~10 min de GPU)
+scripts/train_round.sh round7 configs/detection_round6.yaml   # ver "Entrenar" abajo
+```
+
+Para levantar la app en local:
+
+```bash
+python -m uvicorn facings.app.api:app --port 8000   # API
+cd web && npm install && npm run dev                # front en :3000
+```
+
+La API tarda ~9 s por foto (imgsz 2560 con TTA). Eso es esperado, no es un cuelgue.
+
+## Verificar que quedó bien
+
+```bash
+python -m facings.detection.evaluate_against_review \
+  --weights runs/detect/runs/detection/round5_clean/weights/best.pt \
+  --limit-photos 10
+```
+
+Sobre las 180 fotos completas, round5_clean tiene que dar **144/180 falsos
+positivos (80.0%)** y **2931/2962 productos (99.0%)**. Si da otra cosa, algo de
+la cadena cambió.
+
+`reviewed_boxes.csv` se puede reconstruir en cualquier momento con
+`python -m facings.data.locate_reviewed_crops` (~2 min, sin GPU): ubica cada crop
+revisado dentro de su foto por template matching. Está versionado solo para
+ahorrar ese paso.
+
+## Entrenar una ronda nueva
+
+```bash
+scripts/train_round.sh round7 configs/detection_round7.yaml
+python -m facings.detection.evaluate_against_review \
+  --weights runs/detect/runs/detection/round5_clean/weights/best.pt \
+             runs/detect/runs/detection/round7/weights/best.pt
+```
+
+Promover **solo** si gana en las dos medidas: mAP50-95 (+0.01 mínimo, vía
+`facings.detection.model_registry`) y la evaluación humana de arriba. Si se
+promueve, hay que subir el peso nuevo a mano porque `runs/**` está ignorado:
+
+```bash
+git add -f runs/detect/runs/detection/round7/weights/best.pt runs/detection/active_model.json
+```
+
+## Dónde está el proyecto parado
+
+El self-training tocó techo. La ronda 6 sumó 36 fotos frescas de otra tienda y no
+mejoró nada: las fotos nuevas entran con las etiquetas que el propio modelo
+inventó, así que le confirman lo que ya cree, errores incluidos.
+
+Lo único que bajó los falsos positivos de verdad fueron los 180 negativos
+verificados a mano de la ronda 5, y son el 0.36% de las ~50 000 cajas de
+entrenamiento. Con esa proporción, el 80% de los falsos positivos verificados
+sigue vivo.
+
+La palanca para el próximo salto es más revisión humana, no más fotos. Para eso
+está `review-app/` (app independiente, etiquetado anónimo). Con ~1000 negativos
+marcados en vez de 180 el efecto sería otro.
+
+El clasificador de marcas está en 80.5% sobre Henkel / Afix / Sika / Otros, con
+Afix en 93.5% y Henkel en 69.1% — ese 69.1% es el techo de esa parte, y necesita
+más ejemplos de Sista etiquetados.
