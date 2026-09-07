@@ -1,0 +1,2 @@
+weights,fp_fired,fp_total,fp_rate_pct,products_found,products_total,recall_pct,detections
+runs/detect/runs/detection/round5_clean/weights/best.pt,150,180,83.3,2946,2962,99.5,28602

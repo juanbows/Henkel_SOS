@@ -1,0 +1,2 @@
+weights,fp_fired,fp_total,fp_rate_pct,products_found,products_total,recall_pct,detections
+runs/detect/runs/detection/yolo11s_producto_bootstrap_round3/weights/best.pt,161,180,89.4,2909,2962,98.2,22697
