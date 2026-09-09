@@ -40,6 +40,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--conf", type=float, default=0.25)
     parser.add_argument("--iou", type=float, default=0.5)
     parser.add_argument("--no-augment", action="store_true", help="Disable TTA (the app leaves it on).")
+    parser.add_argument(
+        "--split", action="append", choices=["train", "val", "test"], default=None,
+        help="Restrict to photos in these splits (repeatable). Use --split val --split test to "
+        "score only photos the model never trained on -- the honest test when the thing being "
+        "measured is whether cleaning some photos' false positives generalizes to other photos.",
+    )
+    parser.add_argument("--splits-dir", type=Path, default=Path("data/splits"))
     parser.add_argument("--limit-photos", type=int, default=0, help="0 = every photo with reviewed crops")
     parser.add_argument("--output", type=Path, default=Path("runs/reports/evaluate_against_review.csv"))
     return parser.parse_args()
@@ -84,6 +91,12 @@ def main() -> None:
     from facings.detection.inference_service import load_detector
 
     reviewed = locate_reviewed_crops.load(args.photos, args.reviewed_boxes)
+    if args.split:
+        keep = set()
+        for split in args.split:
+            keep |= {Path(line).stem for line in (args.splits_dir / f"{split}.txt").read_text().split()}
+        reviewed = reviewed[reviewed["image_id"].isin(keep)]
+        print(f"Restringido a splits {'+'.join(args.split)}")
     image_ids = sorted(reviewed["image_id"].unique())
     if args.limit_photos:
         image_ids = image_ids[: args.limit_photos]

@@ -25,9 +25,17 @@ from pathlib import Path
 import pandas as pd
 
 # (labels csv, directory holding the crop jpgs it refers to)
+#
+# human_reviews.csv comes last on purpose: it is written by ingest_crop_reviews.py
+# from the review team's answers, and where it covers the same box as an earlier
+# Claude label the human verdict is the one that survives the dedup in build().
+# It appears twice because its rows span both crop directories; a filename only
+# exists in one of them, so the wrong pairing simply finds no file.
 LABEL_SOURCES = [
     (Path("data/interim/crops/claude_labels.csv"), Path("data/interim/crops/pending")),
     (Path("data/interim/crops/claude_labels_batch2.csv"), Path("data/interim/crops/nuevos_crops")),
+    (Path("data/interim/crops/human_reviews.csv"), Path("data/interim/crops/pending")),
+    (Path("data/interim/crops/human_reviews.csv"), Path("data/interim/crops/nuevos_crops")),
 ]
 DEFAULT_OUTPUT = Path("data/interim/crops/reviewed_boxes.csv")
 DEFAULT_PHOTOS = Path("data/interim/normalized_photos")
@@ -115,6 +123,8 @@ def build(photos_dir: Path, output: Path) -> pd.DataFrame:
 
     df = pd.DataFrame(rows)
     df = df[df["score"] >= MIN_MATCH_SCORE]
+    # Last verdict wins -- see LABEL_SOURCES on why that means the human one.
+    df = df.drop_duplicates(subset=["image_id", "box_id"], keep="last")
     output.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(output, index=False)
     print(f"{len(df)} ubicados ({int(df['is_product'].sum())} productos / "

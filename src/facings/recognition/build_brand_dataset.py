@@ -48,6 +48,10 @@ BRAND_TO_REPORT = {
     "Sista": "Henkel", "Pattex": "Henkel", "Loctite": "Henkel",
     "Afix": "Afix",
     "Sika": "Sika",
+    # The review team answers in these classes directly (see the review-app), so
+    # they must map to themselves. Without these two the .get(brand, "Otros")
+    # fallback below would quietly file every human-labeled Henkel as "Otros".
+    "Henkel": "Henkel", "Otros": "Otros",
 }
 
 # Same reporting target, but Henkel's sub-brands stay separate during TRAINING.
