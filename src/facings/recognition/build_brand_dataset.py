@@ -76,6 +76,18 @@ def parse_args() -> argparse.Namespace:
         "that's the granularity share-of-shelf actually needs, and it drops the within-Henkel "
         "confusions. 'brand' keeps each brand line as its own class.",
     )
+    parser.add_argument(
+        "--illegible-class", type=str, default="No identificado",
+        help="Class name for products whose brand no human could read. Pass an empty string to "
+        "drop them, which is what every round before this one did -- see load_labeled_rows.",
+    )
+    parser.add_argument(
+        "--clean", action=argparse.BooleanOptionalAction, default=True,
+        help="Wipe --output before writing. Required for correctness, not tidiness: the "
+        "group split depends on the row set, so a rebuild that adds or removes rows "
+        "reshuffles which crops land in val, and files left from the previous run stay "
+        "in train. That puts the same crop in both splits and inflates val accuracy.",
+    )
     parser.add_argument("--val-size", type=float, default=0.15)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", type=Path, default=Path("data/processed/recognition"))
@@ -92,13 +104,28 @@ def normalize_brand(brand_text) -> str | None:
     return BRAND_ALIASES.get(brand, brand)
 
 
-def load_labeled_rows(labels_path: Path, crops_dir: Path, level: str = "brand") -> list[dict]:
+def load_labeled_rows(labels_path: Path, crops_dir: Path, level: str = "brand",
+                      illegible_class: str | None = None) -> list[dict]:
     rows = []
     for row in pd.read_csv(labels_path, dtype=str).to_dict("records"):
         if row.get("is_product") != "True":
             continue
         brand = normalize_brand(row.get("brand_text", ""))
         if brand is None:
+            # A product whose brand nobody could read. Dropping these trains a
+            # classifier that has no way to say "I can't tell" -- but at inference
+            # it still labels every facing, so a third of the shelf gets credited
+            # to whichever brand the crop happens to resemble. Measured: those
+            # crops land 38.6% on Afix (14.5% of reality) and 13.2% on Henkel
+            # (33.6% of reality), which inflates a competitor and deflates the
+            # client in the share report. Learning them as their own class is what
+            # lets the report say "no identificado" instead of guessing.
+            if illegible_class is None or not pd.isna(row.get("brand_text", "")):
+                continue
+            rows.append({"brand": illegible_class, "image_id": row["image_id"],
+                         "crop_path": crops_dir / row["filename"]})
+            if not rows[-1]["crop_path"].exists():
+                rows.pop()
             continue
         if level == "producer":
             brand = BRAND_TO_PRODUCER.get(brand, brand)
@@ -125,9 +152,10 @@ def group_split(rows: list[dict], val_size: float, seed: int) -> tuple[list[dict
 def main() -> None:
     args = parse_args()
 
+    illegible = args.illegible_class or None
     all_rows = (
-        load_labeled_rows(LOTE1_LABELS, LOTE1_CROPS_DIR, args.level)
-        + load_labeled_rows(LOTE2_LABELS, LOTE2_CROPS_DIR, args.level)
+        load_labeled_rows(LOTE1_LABELS, LOTE1_CROPS_DIR, args.level, illegible)
+        + load_labeled_rows(LOTE2_LABELS, LOTE2_CROPS_DIR, args.level, illegible)
     )
     counts = Counter(r["brand"] for r in all_rows)
     kept_brands = {b for b, n in counts.items() if n >= args.min_samples}
@@ -135,6 +163,12 @@ def main() -> None:
 
     kept_rows = [r for r in all_rows if r["brand"] in kept_brands]
 
+    if args.clean and args.output.exists():
+        shutil.rmtree(args.output)
+        # .gitkeep is tracked and is what keeps the (otherwise gitignored) output
+        # directory present in a fresh clone; wiping it makes the next clone miss it.
+        args.output.mkdir(parents=True)
+        (args.output / ".gitkeep").touch()
     for split in ("train", "val"):
         for brand in kept_brands:
             (args.output / split / brand).mkdir(parents=True, exist_ok=True)

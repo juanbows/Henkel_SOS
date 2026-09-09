@@ -127,6 +127,15 @@ def main() -> None:
     photo_cache: dict[str, Image.Image] = {}
 
     for i, c in enumerate(candidates, 1):
+        # Rendering is deterministic, so an image already staged is the image this
+        # run would produce. Skipping it makes the whole command resumable: an
+        # interrupted upload can be restarted without paying for 3000 template
+        # matches again.
+        staged = args.staging / f"{c['id']}.jpg"
+        if staged.exists():
+            items.append({"id": c["id"], "aspect": c["aspect"]})
+            continue
+
         photo_path = args.photos / f"{c['image_id']}.jpg"
         if not photo_path.exists():
             missing += 1
@@ -161,8 +170,16 @@ def upload(staging: Path, ids: list[str]) -> None:
     client = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
     storage = client.storage.from_(BUCKET)
 
+    # Skip what the bucket already holds, so a resumed run costs only the remainder.
+    try:
+        present = {obj["name"] for obj in storage.list("queue", {"limit": 100000})}
+    except Exception:  # noqa: BLE001 - a failed listing just means uploading everything
+        present = set()
+    pending = [i for i in ids if f"{i}.jpg" not in present]
+    print(f"{len(present)} ya en el bucket, faltan {len(pending)}")
+
     done = 0
-    for i, item_id in enumerate(ids, 1):
+    for i, item_id in enumerate(pending, 1):
         path = staging / f"{item_id}.jpg"
         try:
             storage.upload(
@@ -173,8 +190,8 @@ def upload(staging: Path, ids: list[str]) -> None:
         except Exception as exc:  # noqa: BLE001 - one bad file must not abort 3000 uploads
             print(f"  fallo {item_id}: {exc}")
         if i % 250 == 0:
-            print(f"  subidos {i}/{len(ids)}")
-    print(f"{done}/{len(ids)} imagenes en {BUCKET}/queue/")
+            print(f"  subidos {i}/{len(pending)}")
+    print(f"{done}/{len(pending)} subidas; {len(present) + done}/{len(ids)} en {BUCKET}/queue/")
 
 
 if __name__ == "__main__":

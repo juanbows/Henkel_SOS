@@ -18,6 +18,7 @@ const BRAND_COLORS: Record<string, string> = {
   Afix: "#6a1b9a",
   Sika: "#c62828",
   Otros: "#78716c",
+  "No identificado": "#a8a29e",
   Sista: "#00897b",
   Topex: "#1565c0",
   Pattex: "#212121",
@@ -42,7 +43,9 @@ export function ResultScreen({
   const { results, detections, capture, brand_share: brandShare, run_metadata: runMetadata } = data;
   const meanConfidence = results.confidence_stats.mean;
   const brandEntries = Object.entries(brandShare.by_brand);
-  const producerEntries = Object.entries(brandShare.by_producer);
+  // by_producer is deliberately not rendered. The classifier predicts the reporting
+  // classes directly now, so the producer rollup is the identity and drawing it
+  // repeated the same four percentages twice on one screen.
 
   return (
     <>
@@ -112,13 +115,6 @@ export function ResultScreen({
           </div>
         ))}
 
-        <div className="producer-summary">
-          {producerEntries.map(([producer, entry]) => (
-            <span key={producer} className="producer-chip">
-              {producer} <b>{entry.share_pct}%</b>
-            </span>
-          ))}
-        </div>
       </div>
 
       <button type="button" className="btn btn-primary" onClick={onReset} style={{ marginTop: 8 }}>

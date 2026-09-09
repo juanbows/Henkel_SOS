@@ -26,6 +26,9 @@ IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 # Henkel is exactly what this mapping used to do and what the report must not do.
 BRAND_TO_PRODUCER = {
     "Henkel": "Henkel", "Afix": "Afix", "Sika": "Sika", "Otros": "Otros",
+    # A facing whose brand the classifier cannot read. It is reported as such
+    # instead of being credited to a brand -- see build_brand_dataset.py.
+    "No identificado": "No identificado",
     # Legacy 7-class outputs, in case an older checkpoint is loaded.
     "Sista": "Henkel", "Pattex": "Henkel", "Loctite": "Henkel",
     "Topex": "Otros", "Soudal": "Otros", "Pega Stic": "Otros",
@@ -117,9 +120,20 @@ def aggregate_share(
 
     def to_share_dict(counts: dict[str, int]) -> dict[str, dict]:
         ordered = sorted(counts.items(), key=lambda kv: -kv[1])
+        if not total:
+            return {label: {"count": n, "share_pct": 0.0} for label, n in ordered}
+
+        # Largest remainder, so the shares add up to exactly 100.0. Rounding each
+        # class on its own leaves sums like 99.9, and a share-of-shelf report whose
+        # percentages do not total 100 reads as broken to whoever receives it.
+        exact = {label: 1000 * n / total for label, n in ordered}
+        floors = {label: int(value) for label, value in exact.items()}
+        leftover = 1000 - sum(floors.values())
+        for label in sorted(exact, key=lambda k: -(exact[k] - floors[k]))[:leftover]:
+            floors[label] += 1
         return {
-            label: {"count": n, "share_pct": round(100 * n / total, 1) if total else 0.0}
-            for label, n in ordered
+            label: {"count": counts[label], "share_pct": round(floors[label] / 10, 1)}
+            for label in exact
         }
 
     return {"by_brand": to_share_dict(brand_counts), "by_producer": to_share_dict(producer_counts)}
