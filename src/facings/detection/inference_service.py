@@ -70,16 +70,25 @@ def run_inference(
     # `drop_aspect`: los envases de la categoría son altos y angostos. Lo ancho es
     # cenefa de estante, ficha impresa de bandeja o cartón, y como esa cartelería
     # lleva logo, el clasificador la contaba como una cara de esa marca e inflaba
-    # su participación.
+    # su participación. El umbral es 1,4 y no 1,6 porque las fichas impresas de
+    # las bandejas son casi cuadradas: a 1,6 sobrevivían y se contaban como una
+    # cara de la marca impresa en ellas. Bajar a 1,4 captura el 73,1% de los
+    # falsos positivos confirmados en vez del 59,5%, por 4,2% de los productos
+    # en vez de 3,2%.
     #
-    # `drop_conf`: los tapones de la fila de atrás asomando sobre el producto de
-    # adelante. Son borrosos y de bajo contraste, puntúan por debajo de 0,45, y
-    # cada uno sumaba una cara extra.
+    # `drop_conf` + `drop_conf_max_area`: los tapones de la fila de atrás asomando
+    # sobre el producto de adelante. Son borrosos y de bajo contraste, puntúan por
+    # debajo de 0,45, y cada uno sumaba una cara extra. El límite de área no es
+    # decorativo: sin él la regla arrasaba el estante superior, donde la foto es
+    # más oscura y en ángulo y la confianza mediana cae a 0,40 aunque los packs
+    # colgantes sean grandes (31.519 px de mediana, contra 7.164 de un tapón).
+    # Quitaba 13 de 19 cajas de esa franja; con el límite quita 3.
     #
     # Una regla por saturación y textura parecía mejor sobre una sola foto y se
     # descartó: sobre el conjunto completo perdía el 29% de los productos.
-    drop_aspect: float = 1.6,
+    drop_aspect: float = 1.4,
     drop_conf: float = 0.45,
+    drop_conf_max_area: float = 12000.0,
     weights_path: Path | None = None,
     model_round: str | None = None,
 ) -> dict:
@@ -102,7 +111,9 @@ def run_inference(
             # El aspecto se mide en píxeles, no en coordenadas normalizadas: en una
             # foto 4:3 lo normalizado comprime el ancho y una cenefa no daría el umbral.
             ancha = drop_aspect and h > 0 and (w * image.width) / (h * image.height) >= drop_aspect
-            if ancha or (drop_conf and confidence < drop_conf):
+            floja = (drop_conf and confidence < drop_conf
+                     and (w * image.width) * (h * image.height) < drop_conf_max_area)
+            if ancha or floja:
                 descartadas += 1
                 continue
             confidences.append(confidence)
@@ -130,6 +141,7 @@ def run_inference(
             "inference_params": {
                 "imgsz": imgsz, "conf_threshold": conf, "augment_tta": augment,
                 "max_det": max_det, "drop_aspect": drop_aspect, "drop_conf": drop_conf,
+                "drop_conf_max_area": drop_conf_max_area,
                 "filtered_out": descartadas,
             },
         },
