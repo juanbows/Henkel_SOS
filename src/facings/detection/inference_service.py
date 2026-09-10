@@ -63,6 +63,23 @@ def run_inference(
     # silencio. El truncado se hace por confianza, así que lo que se pierde son
     # justamente las caras difíciles.
     max_det: int = 1000,
+    # Dos reglas de descarte, validadas sobre 3.315 cajas verificadas emparejadas
+    # con su detección. Juntas eliminan el 63,2% de los falsos positivos
+    # confirmados y pierden el 4,0% de los productos reales -- 2,1 a 1 a favor.
+    #
+    # `drop_aspect`: los envases de la categoría son altos y angostos. Lo ancho es
+    # cenefa de estante, ficha impresa de bandeja o cartón, y como esa cartelería
+    # lleva logo, el clasificador la contaba como una cara de esa marca e inflaba
+    # su participación.
+    #
+    # `drop_conf`: los tapones de la fila de atrás asomando sobre el producto de
+    # adelante. Son borrosos y de bajo contraste, puntúan por debajo de 0,45, y
+    # cada uno sumaba una cara extra.
+    #
+    # Una regla por saturación y textura parecía mejor sobre una sola foto y se
+    # descartó: sobre el conjunto completo perdía el 29% de los productos.
+    drop_aspect: float = 1.6,
+    drop_conf: float = 0.45,
     weights_path: Path | None = None,
     model_round: str | None = None,
 ) -> dict:
@@ -77,15 +94,25 @@ def run_inference(
 
     detections = []
     confidences: list[float] = []
+    descartadas = 0
     if r.boxes is not None:
-        for i, box in enumerate(r.boxes):
+        for box in r.boxes:
             confidence = round(float(box.conf[0]), 4)
+            cx, cy, w, h = (round(v, 6) for v in box.xywhn[0].tolist())
+            # El aspecto se mide en píxeles, no en coordenadas normalizadas: en una
+            # foto 4:3 lo normalizado comprime el ancho y una cenefa no daría el umbral.
+            ancha = drop_aspect and h > 0 and (w * image.width) / (h * image.height) >= drop_aspect
+            if ancha or (drop_conf and confidence < drop_conf):
+                descartadas += 1
+                continue
             confidences.append(confidence)
             detections.append({
-                "id": i,
+                # El id se asigna después del descarte para que sea un índice
+                # correlativo de la lista devuelta: los consumidores lo usan así.
+                "id": len(detections),
                 "class_name": CLASS_NAME,
                 "confidence": confidence,
-                "bbox_normalized_cxcywh": [round(v, 6) for v in box.xywhn[0].tolist()],
+                "bbox_normalized_cxcywh": [cx, cy, w, h],
             })
 
     confidence_stats = {
@@ -100,7 +127,11 @@ def run_inference(
             "model_weights": str(weights_path),
             "model_round": model_round,
             "model_class_scheme": "single-class bootstrap (producto), pseudo-labeled detection",
-            "inference_params": {"imgsz": imgsz, "conf_threshold": conf, "augment_tta": augment},
+            "inference_params": {
+                "imgsz": imgsz, "conf_threshold": conf, "augment_tta": augment,
+                "max_det": max_det, "drop_aspect": drop_aspect, "drop_conf": drop_conf,
+                "filtered_out": descartadas,
+            },
         },
         "image": {"width": image.width, "height": image.height},
         "results": {
