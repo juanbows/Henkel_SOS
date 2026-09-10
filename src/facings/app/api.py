@@ -106,6 +106,15 @@ def create_capture(
         model_round=app.state.model_round,
     )
 
+    # El detector a imgsz 2560 con TTA deja reservados varios GB en la caché de
+    # PyTorch que ya no usa. En una GPU de 8 GB eso deja al clasificador sin
+    # memoria real y CUDA (bajo WSL) se derrama a memoria del sistema: medido,
+    # la clasificación pasa de 6,9 s a 124,1 s sobre la misma foto. Devolver los
+    # bloques libres a CUDA antes de clasificar cuesta una reasignación en la
+    # siguiente detección y ahorra dos órdenes de magnitud aquí.
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
     brand_results = classify_detections(
         app.state.brand_model, app.state.brand_classes, app.state.brand_transform,
         image, inference["detections"], app.state.brand_device,

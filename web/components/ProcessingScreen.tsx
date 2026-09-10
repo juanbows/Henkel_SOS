@@ -38,6 +38,10 @@ const SWEEP_S = 2.8;
 // with the sweep and the whole thing reads as two unrelated animations.
 const tickDelay = (top: number) => `${SWEEP_S * ((top / 100 + 0.5) / 2 - 0.7)}s`;
 
+// Past this the wait stops being normal and the screen says so. Silence here is
+// what turns a connectivity problem into a spinner nobody knows to abandon.
+const SLOW_AFTER_S = 25;
+
 export function ProcessingScreen({ photoUrl }: { photoUrl?: string | null }) {
   const [stage, setStage] = useState(0);
   const [elapsed, setElapsed] = useState(0);
@@ -93,6 +97,13 @@ export function ProcessingScreen({ photoUrl }: { photoUrl?: string | null }) {
 
         <span className="scan-timer mono">{elapsed.toFixed(1)}s</span>
       </div>
+
+      {elapsed > SLOW_AFTER_S && (
+        <p className="scan-slow">
+          Está tardando más de lo habitual. Si la foto es muy grande puede demorar; si pasa de dos
+          minutos, la pantalla vuelve sola y podés reintentar.
+        </p>
+      )}
 
       <div className="scan-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}>
         <span style={{ width: `${progress}%` }} />

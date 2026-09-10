@@ -425,6 +425,17 @@ p.screen-sub {
 }
 
 /* barra de avance */
+.scan-slow {
+  margin: -4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+  background: var(--surface);
+  border-left: 2px solid var(--brand-red);
+  padding: 9px 11px;
+  border-radius: 0 8px 8px 0;
+}
+
 .scan-bar {
   height: 4px;
   border-radius: 999px;
