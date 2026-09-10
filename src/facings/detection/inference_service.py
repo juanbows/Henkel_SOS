@@ -57,6 +57,12 @@ def run_inference(
     imgsz: int = 1280,
     conf: float = 0.25,
     augment: bool = True,
+    # El tope de Ultralytics son 300 cajas, y una góndola de ferretería las pasa:
+    # medido, una foto de la calle 80 devolvía 300 truncando en confianza 0.396
+    # cuando el umbral real es 0.25, o sea 53 productos reales descartados en
+    # silencio. El truncado se hace por confianza, así que lo que se pierde son
+    # justamente las caras difíciles.
+    max_det: int = 1000,
     weights_path: Path | None = None,
     model_round: str | None = None,
 ) -> dict:
@@ -65,7 +71,8 @@ def run_inference(
     if model_round is None:
         model_round = model_registry.get_active_round("detector")
 
-    results = model.predict(source=image, imgsz=imgsz, conf=conf, augment=augment, save=False, verbose=False)
+    results = model.predict(source=image, imgsz=imgsz, conf=conf, augment=augment,
+                            max_det=max_det, save=False, verbose=False)
     r = results[0]
 
     detections = []
