@@ -282,68 +282,221 @@ p.screen-sub {
   padding-top: 22px;
 }
 
-/* processing */
-.processing {
+/* processing -- escaneo sobre la foto del usuario */
+.scan {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
-  padding: 64px 12px;
   gap: 16px;
+  padding: 4px 0 8px;
 }
-.pulse {
-  width: 46px;
-  height: 46px;
+
+.scan-frame {
+  position: relative;
+  width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  isolation: isolate;
+}
+.scan-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* Sin imagen renderizable (HEIC) el marco conserva altura y el escaneo se ve igual. */
+.scan-frame.is-empty {
+  aspect-ratio: 4 / 3;
+  background:
+    repeating-linear-gradient(
+      180deg,
+      var(--surface-2) 0 22px,
+      var(--surface) 22px 24px
+    );
+}
+
+/* rejilla tenue: lectura de instrumento, no de decoración */
+.scan-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(225, 0, 15, 0.13) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(225, 0, 15, 0.13) 1px, transparent 1px);
+  background-size: 14% 14%;
+  opacity: 0;
+  animation: scan-grid-in 2.8s ease-in-out infinite;
+}
+@keyframes scan-grid-in {
+  0%, 100% { opacity: 0.15; }
+  50% { opacity: 0.5; }
+}
+
+/* Barrido de revelado: la foto empieza oscurecida y el haz la va destapando.
+   Un haz translúcido sobre una góndola llena de color no se ve; el contraste
+   entre lo ya leído y lo que falta sí, y además comunica avance.
+
+   El elemento mide 3 veces el alto del marco y se desplaza: la ventana visible
+   recorre el degradado de abajo hacia arriba, con lo que la banda brillante baja
+   por la pantalla. Por encima de la banda queda limpio (ya leído), por debajo
+   oscuro (pendiente).
+
+   Los extremos del degradado son oscuros a propósito. Con el tramo superior
+   limpio el barrido terminaba con la foto entera iluminada y el bucle saltaba de
+   golpe a oscuro; cerrando oscuro donde empieza, el reinicio no se percibe. */
+.scan-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 300%;
+  background: linear-gradient(
+    to bottom,
+    rgba(12, 10, 16, 0.52) 0%,
+    rgba(12, 10, 16, 0.52) 28%,
+    rgba(12, 10, 16, 0.12) 40%,
+    rgba(12, 10, 16, 0) 47%,
+    rgba(225, 0, 15, 0.25) 49.2%,
+    rgba(255, 255, 255, 0.92) 49.9%,
+    rgba(225, 0, 15, 0.55) 50.4%,
+    rgba(12, 10, 16, 0.34) 52%,
+    rgba(12, 10, 16, 0.52) 58%,
+    rgba(12, 10, 16, 0.52) 100%
+  );
+  animation: scan-sweep 2.8s cubic-bezier(0.5, 0.02, 0.5, 0.98) infinite;
+}
+@keyframes scan-sweep {
+  0% { transform: translateY(-66.667%); }
+  100% { transform: translateY(0); }
+}
+
+/* corchetes de encuadre */
+.scan-bracket {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border: 2.5px solid var(--brand-red);
+  animation: scan-bracket-pulse 2.8s ease-in-out infinite;
+}
+.scan-bracket.tl { top: 10px; left: 10px; border-right: 0; border-bottom: 0; border-radius: 6px 0 0 0; }
+.scan-bracket.tr { top: 10px; right: 10px; border-left: 0; border-bottom: 0; border-radius: 0 6px 0 0; }
+.scan-bracket.bl { bottom: 10px; left: 10px; border-right: 0; border-top: 0; border-radius: 0 0 0 6px; }
+.scan-bracket.br { bottom: 10px; right: 10px; border-left: 0; border-top: 0; border-radius: 0 0 6px 0; }
+@keyframes scan-bracket-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+/* marcas que aparecen a la estela del haz */
+.scan-tick {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  margin: -6.5px 0 0 -6.5px;
+  opacity: 0;
+  animation: scan-tick-blink 2.8s ease-out infinite;
+}
+.scan-tick::before,
+.scan-tick::after {
+  content: "";
+  position: absolute;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 0 5px rgba(225, 0, 15, 0.9);
+}
+.scan-tick::before { left: 50%; top: 0; width: 1.5px; height: 100%; transform: translateX(-50%); }
+.scan-tick::after { top: 50%; left: 0; height: 1.5px; width: 100%; transform: translateY(-50%); }
+@keyframes scan-tick-blink {
+  0%, 62% { opacity: 0; transform: scale(0.5); }
+  70% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.25); }
+}
+
+.scan-timer {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(27, 25, 23, 0.62);
+  backdrop-filter: blur(4px);
+  padding: 3px 7px;
+  border-radius: 5px;
+  letter-spacing: 0.02em;
+}
+
+/* barra de avance */
+.scan-bar {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.scan-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--brand-red-dark), var(--brand-red));
+  transition: width 0.45s ease;
+}
+
+/* etapas reales del backend */
+.scan-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.scan-steps li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  color: var(--muted-2);
+  transition: color 0.3s ease;
+}
+.scan-steps li.active { color: var(--ink); font-weight: 600; }
+.scan-steps li.done { color: var(--muted); }
+
+.scan-dot {
+  width: 17px;
+  height: 17px;
   border-radius: 50%;
-  border: 2px solid var(--brand-red);
+  border: 1.5px solid var(--line);
   display: flex;
   align-items: center;
   justify-content: center;
-  position: relative;
+  flex: none;
+  color: #fff;
+  transition: background 0.3s ease, border-color 0.3s ease;
 }
-.pulse::after {
-  content: "";
-  width: 10px;
-  height: 10px;
+.scan-steps li.active .scan-dot {
+  border-color: var(--brand-red);
   background: var(--brand-red);
-  border-radius: 50%;
 }
-.pulse::before {
-  content: "";
-  position: absolute;
-  inset: -8px;
-  border-radius: 50%;
-  border: 1.5px solid var(--tint-red-strong);
-  animation: ring 1.8s ease-out infinite;
+.scan-steps li.done .scan-dot {
+  border-color: var(--ok-line);
+  background: var(--ok-text);
 }
-@keyframes ring {
-  0% {
-    transform: scale(0.7);
-    opacity: 0.9;
-  }
-  100% {
-    transform: scale(1.6);
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pulse::before {
-    animation: none;
-  }
-}
-.processing-title {
-  font-weight: 700;
-  font-size: 15px;
-  margin: 0;
-}
-.processing-sub {
-  color: var(--muted);
-  font-size: 12.5px;
-  max-width: 30ch;
-  margin: 0;
+.scan-spin { animation: scan-rotate 0.9s linear infinite; }
+@keyframes scan-rotate {
+  to { transform: rotate(360deg); }
 }
 
-/* result */
+@media (prefers-reduced-motion: reduce) {
+  .scan-beam,
+  .scan-tick,
+  .scan-grid,
+  .scan-bracket,
+  .scan-spin {
+    animation: none;
+  }
+  .scan-beam { display: none; }
+  .scan-grid { opacity: 0.3; }
+  .scan-tick { opacity: 0.7; transform: scale(1); }
+}
+
 .photo-frame {
   position: relative;
   width: 100%;

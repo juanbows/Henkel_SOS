@@ -50,7 +50,7 @@ export default function Home() {
       <AppBar onHistoryClick={() => setStage("history")} />
 
       {stage === "capture" && <CaptureScreen onSubmit={handleSubmit} error={error} />}
-      {stage === "processing" && <ProcessingScreen />}
+      {stage === "processing" && <ProcessingScreen photoUrl={photoUrl} />}
       {stage === "result" && photoUrl && captureData && (
         <ResultScreen photoUrl={photoUrl} data={captureData} onReset={reset} />
       )}
