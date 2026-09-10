@@ -1,0 +1,9 @@
+modelo,grupo,tipo,n,detectados,pct
+round5_clean,otros locales,productos,2962,2932,99.0
+round5_clean,otros locales,falsos positivos,179,143,79.9
+round5_clean,calle80 (train),falsos positivos,218,218,100.0
+round5_clean,calle80 (test),falsos positivos,22,22,100.0
+round7_calle80,otros locales,productos,2962,2933,99.0
+round7_calle80,otros locales,falsos positivos,179,146,81.6
+round7_calle80,calle80 (train),falsos positivos,218,201,92.2
+round7_calle80,calle80 (test),falsos positivos,22,19,86.4

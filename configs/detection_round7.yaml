@@ -1,0 +1,22 @@
+# Ronda 7: las 313 fotos, sumando las 7 de la calle 80 -- el local donde se va a
+# usar. Ese punto se comporta distinto de aquellos con los que se entrenó: packs
+# colgantes, bandejas con ficha impresa al frente y cenefas de marca en el borde
+# del estante, que el modelo venía contando como caras de producto.
+#
+# Los negativos verificados pasan de 180 a 419: los 240 nuevos son de esas 7 fotos
+# y cubren cenefas, fichas de bandeja, cartones, tapones de la fila de atrás y los
+# rombos de advertencia impresos en las etiquetas.
+model: yolo11s.pt
+data: configs/data_bootstrap_producto.yaml
+imgsz: 1280
+epochs: 100
+batch: 3
+patience: 25
+device: 0
+workers: 4
+project: runs/detection
+name: round7_calle80
+amp: true
+cache: false
+cos_lr: true
+close_mosaic: 15

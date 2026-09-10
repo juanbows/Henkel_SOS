@@ -40,6 +40,11 @@ LABEL_SOURCES = [
 DEFAULT_OUTPUT = Path("data/interim/crops/reviewed_boxes.csv")
 DEFAULT_PHOTOS = Path("data/interim/normalized_photos")
 
+# Veredictos que ya vienen con coordenadas exactas y no necesitan localizarse: se
+# anotaron sobre las cajas que devolvió el detector, no sobre recortes sueltos.
+# Template matching sobre ellos sería reconstruir un dato que ya es exacto.
+DIRECT_BOX_SOURCES = [Path("data/interim/crops/calle80_negatives.csv")]
+
 # Below this normalized-correlation peak the crop was not confidently located.
 # Consumers drop those rows rather than act on a guessed position.
 MIN_MATCH_SCORE = 0.6
@@ -132,12 +137,19 @@ def build(photos_dir: Path, output: Path) -> pd.DataFrame:
     return df
 
 
+def load_direct_boxes() -> pd.DataFrame:
+    frames = [pd.read_csv(p) for p in DIRECT_BOX_SOURCES if p.exists()]
+    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
+
 def load(photos_dir: Path = DEFAULT_PHOTOS, cache: Path = DEFAULT_OUTPUT, rebuild: bool = False) -> pd.DataFrame:
     """Cached accessor used by clean_pseudo_labels.py and evaluate_against_review.py."""
-    if rebuild or not cache.exists():
-        return build(photos_dir, cache)
-    df = pd.read_csv(cache)
-    return df[df["score"] >= MIN_MATCH_SCORE]
+    df = build(photos_dir, cache) if (rebuild or not cache.exists()) else pd.read_csv(cache)
+    df = df[df["score"] >= MIN_MATCH_SCORE]
+    direct = load_direct_boxes()
+    if not direct.empty:
+        df = pd.concat([df, direct], ignore_index=True)
+    return df.drop_duplicates(subset=["image_id", "box_id"], keep="last")
 
 
 def main() -> None:

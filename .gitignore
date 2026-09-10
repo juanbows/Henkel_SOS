@@ -88,6 +88,7 @@ wandb/
 !runs/**/.gitkeep
 !runs/**/.gitkeep
 !data/interim/crops/reviewed_boxes.csv
+!data/interim/crops/calle80_negatives.csv
 
 # The active detector's best.pt (~19MB) is force-added, not un-ignored here:
 # un-ignoring it would need a negation for every directory level of
