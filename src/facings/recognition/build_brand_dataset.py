@@ -27,6 +27,19 @@ LOTE1_CROPS_DIR = Path("data/interim/crops/pending")
 LOTE2_LABELS = Path("data/interim/crops/claude_labels_batch2.csv")
 LOTE2_CROPS_DIR = Path("data/interim/crops/nuevos_crops")
 
+# Topex rescatado de los recortes sin etiquetar. El clasificador propuso los
+# candidatos y cada banda de confianza se reviso a ojo antes de aceptarla: por
+# encima de 0,85 la precision medida es del 96-100%, por debajo cae al 80%. Eso
+# es etiquetado asistido, no self-training -- la diferencia esta en que alguien
+# miro las imagenes, que es justo lo que faltaba en las rondas que fracasaron.
+#
+# Los recortes viven en las dos carpetas, asi que el archivo aparece dos veces y
+# la que no corresponde simplemente no encuentra el jpg.
+EXTRA_SOURCES = [
+    (Path("data/interim/crops/topex_mined.csv"), LOTE1_CROPS_DIR),
+    (Path("data/interim/crops/topex_mined.csv"), LOTE2_CROPS_DIR),
+]
+
 BRAND_ALIASES = {
     "PegaStic": "Pega Stic",
 }
@@ -162,6 +175,9 @@ def main() -> None:
         load_labeled_rows(LOTE1_LABELS, LOTE1_CROPS_DIR, args.level, illegible)
         + load_labeled_rows(LOTE2_LABELS, LOTE2_CROPS_DIR, args.level, illegible)
     )
+    for labels_path, crops_dir in EXTRA_SOURCES:
+        if labels_path.exists():
+            all_rows += load_labeled_rows(labels_path, crops_dir, args.level, illegible)
     counts = Counter(r["brand"] for r in all_rows)
     kept_brands = {b for b, n in counts.items() if n >= args.min_samples}
     dropped_brands = {b: n for b, n in counts.items() if n < args.min_samples}
