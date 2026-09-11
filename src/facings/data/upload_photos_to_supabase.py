@@ -125,19 +125,34 @@ def persist_capture(
         storage_path, photo_bytes, file_options={"content-type": "image/jpeg"}
     )
 
-    photo_row = client.table("photos").insert({
-        "photo_code": photo_code,
-        "session_id": session_id,
-        "storage_bucket": bucket,
-        "storage_path": storage_path,
-        "original_file_name": photo_filename,
-        "width": width,
-        "height": height,
-        "sha256": sha256_of_bytes(photo_bytes),
-        "captured_at": now.isoformat(),
-        "quality_status": "accepted",
-    }).execute()
-    photo_id = photo_row.data[0]["id"]
+    # photos.sha256 es unico, asi que volver a analizar la misma fotografia
+    # rompia la captura con un 502 opaco. Eso es correcto para el pozo de fotos
+    # de entrenamiento, donde la unicidad evita contar dos veces la misma imagen,
+    # pero no para una captura: reanalizar una foto es una operacion legitima y
+    # frecuente -- un ensayo antes de una demostracion, por ejemplo.
+    #
+    # La fila de photos se reutiliza en vez de duplicarse (el archivo ya esta en
+    # Storage) y cada analisis crea su propio inference_run, que es donde vive el
+    # resultado. Asi el historial distingue dos analisis de la misma fotografia,
+    # que es la informacion util, sin almacenarla dos veces.
+    sha = sha256_of_bytes(photo_bytes)
+    existing = client.table("photos").select("id").eq("sha256", sha).limit(1).execute()
+    if existing.data:
+        photo_id = existing.data[0]["id"]
+    else:
+        photo_row = client.table("photos").insert({
+            "photo_code": photo_code,
+            "session_id": session_id,
+            "storage_bucket": bucket,
+            "storage_path": storage_path,
+            "original_file_name": photo_filename,
+            "width": width,
+            "height": height,
+            "sha256": sha,
+            "captured_at": now.isoformat(),
+            "quality_status": "accepted",
+        }).execute()
+        photo_id = photo_row.data[0]["id"]
 
     run_code = f"run_{now.strftime('%Y%m%d_%H%M%S')}"
     run = client.table("inference_runs").insert({

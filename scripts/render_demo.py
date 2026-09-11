@@ -1,0 +1,138 @@
+"""Dibuja la salida de la API sobre una fotografía, en calidad de presentación.
+
+Pide el análisis a la aplicación en lugar de correr su propia inferencia. Esa es
+la diferencia que importa: lo que se ve en la diapositiva sale del mismo camino
+que el público ve en vivo, así que no pueden diferir. Una copia local de la
+inferencia se desincroniza en cuanto cambia un umbral en la API.
+
+Uso:
+    python scripts/render_demo.py --photo runs/reports/GONDOLA_CALLE80.jpg
+
+Requiere la API levantada:
+    python -m uvicorn facings.app.api:app --host 0.0.0.0 --port 8000
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+import requests
+from PIL import Image, ImageDraw, ImageFont
+
+# Topex tiene color propio desde que dejó de caer en "Otros": era la mayoría de
+# esa clase, así que sin separarlo el reporte escondía al competidor más presente
+# en estas góndolas detrás de una etiqueta genérica.
+COLORS = {
+    "Henkel": (225, 0, 15),
+    "Afix": (140, 60, 190),
+    "Sika": (255, 170, 0),
+    "Topex": (40, 170, 110),
+    "Otros": (130, 130, 130),
+    "No identificado": (90, 200, 235),
+}
+FONTS = [
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+]
+
+
+def font(size: int):
+    for path in FONTS:
+        if Path(path).exists():
+            return ImageFont.truetype(path, size)
+    return ImageFont.load_default()
+
+
+def parse_args() -> argparse.Namespace:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--photo", type=Path, required=True)
+    p.add_argument("--output", type=Path, default=Path("runs/reports/demo.jpg"))
+    p.add_argument("--api", type=str, default="http://localhost:8000")
+    p.add_argument("--store", type=str, default="Demo")
+    p.add_argument("--max-width", type=int, default=2000)
+    return p.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    r = requests.post(
+        f"{args.api}/api/captures",
+        files={"photo": (args.photo.name, args.photo.read_bytes(), "image/jpeg")},
+        data={"store_name": args.store},
+        timeout=180,
+    )
+    data = r.json()
+    if "detail" in data:
+        raise SystemExit(f"La API respondió: {data['detail'][:200]}")
+
+    dets = data["detections"]
+    share = data["brand_share"]["by_brand"]
+    print(f"{data['results']['total_products_detected']} caras (respuesta de la API)")
+
+    image = Image.open(args.photo).convert("RGB")
+    scale = min(1.0, args.max_width / image.width)
+    canvas = image.resize((int(image.width * scale), int(image.height * scale)), Image.LANCZOS)
+    W, H = canvas.size
+    draw = ImageDraw.Draw(canvas, "RGBA")
+
+    stroke = max(2, round(W / 700))
+    for det in dets:
+        cx, cy, w, h = det["bbox_normalized_cxcywh"]
+        x1, y1 = (cx - w / 2) * W, (cy - h / 2) * H
+        x2, y2 = (cx + w / 2) * W, (cy + h / 2) * H
+        color = COLORS.get(det["brand"], (150, 150, 150))
+        draw.rectangle([x1, y1, x2, y2], outline=color + (255,), width=stroke)
+        # Filo blanco interior, solo si la caja da: una cara muy angosta dejaría
+        # el rectángulo interior invertido y PIL lo rechaza.
+        if x2 - x1 > 2.5 * stroke and y2 - y1 > 2.5 * stroke:
+            draw.rectangle([x1 + stroke, y1 + stroke, x2 - stroke, y2 - stroke],
+                           outline=(255, 255, 255, 90), width=1)
+
+    # Franja inferior con la leyenda: cualquier panel encima tapa mercadería, y en
+    # una imagen cuyo argumento es cuántas caras encuentra, tapar producto es lo
+    # que no conviene. La tipografía se achica hasta que las clases entran enteras.
+    rows = list(share.items())
+    title = f"{len(dets)} caras detectadas"
+    fs = max(15, round(W / 62))
+    pad = round(fs * 0.9)
+
+    def medir(size: int):
+        f_big, f_small = font(int(size * 1.5)), font(size)
+        items = sum(size + int(size * 0.7)
+                    + draw.textlength(f"{b} {e['share_pct']}%", font=f_small)
+                    + size * 1.4 for b, e in rows)
+        return draw.textlength(title, font=f_big) + size * 2.2 + items, f_big, f_small
+
+    while fs > 10:
+        total, f_big, f_small = medir(fs)
+        if pad * 2 + total <= W:
+            break
+        fs -= 1
+
+    bar = int(fs * 3.4)
+    sheet = Image.new("RGB", (W, H + bar), (17, 16, 20))
+    sheet.paste(canvas, (0, 0))
+    canvas = sheet
+    draw = ImageDraw.Draw(canvas, "RGBA")
+
+    y = H + (bar - int(fs * 1.5)) // 2
+    draw.text((pad, y - int(fs * 0.1)), title, font=f_big, fill=(255, 255, 255))
+    x = pad + draw.textlength(title, font=f_big) + fs * 2.2
+    ty = y + int(fs * 0.28)
+    for brand, entry in rows:
+        color = COLORS.get(brand, (150, 150, 150))
+        draw.rectangle([x, ty + 3, x + fs, ty + 3 + fs], fill=color + (255,))
+        text = f"{brand} {entry['share_pct']}%"
+        draw.text((x + fs + int(fs * 0.7), ty), text, font=f_small, fill=(240, 240, 240))
+        x += fs + int(fs * 0.7) + draw.textlength(text, font=f_small) + fs * 1.4
+
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    canvas.save(args.output, quality=93)
+    print(f"-> {args.output}")
+    for brand, entry in rows:
+        print(f"  {brand:18s} {entry['share_pct']:5.1f}%  ({entry['count']})")
+
+
+if __name__ == "__main__":
+    main()

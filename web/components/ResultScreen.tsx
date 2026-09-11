@@ -17,10 +17,11 @@ const BRAND_COLORS: Record<string, string> = {
   Henkel: "#e1000f",
   Afix: "#6a1b9a",
   Sika: "#c62828",
+  Topex: "#28aa6e",
   Otros: "#78716c",
   "No identificado": "#a8a29e",
   Sista: "#00897b",
-  Topex: "#1565c0",
+
   Pattex: "#212121",
   Soudal: "#2e7d32",
   "Pega Stic": "#ef6c00",

@@ -84,10 +84,15 @@ def run_inference(
     # colgantes sean grandes (31.519 px de mediana, contra 7.164 de un tapón).
     # Quitaba 13 de 19 cajas de esa franja; con el límite quita 3.
     #
+    # El umbral es 0,65 y no 0,45: sobre las cajas verificadas elimina el 74,9%
+    # de los falsos positivos confirmados en vez del 73,1%, por 5,0% de los
+    # productos en vez de 4,2%. Como solo alcanza a cajas por debajo de
+    # drop_conf_max_area, lo que se pierde son fragmentos, no caras completas.
+    #
     # Una regla por saturación y textura parecía mejor sobre una sola foto y se
     # descartó: sobre el conjunto completo perdía el 29% de los productos.
     drop_aspect: float = 1.4,
-    drop_conf: float = 0.45,
+    drop_conf: float = 0.65,
     drop_conf_max_area: float = 12000.0,
     weights_path: Path | None = None,
     model_round: str | None = None,

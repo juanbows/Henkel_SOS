@@ -52,6 +52,11 @@ BRAND_TO_REPORT = {
     # they must map to themselves. Without these two the .get(brand, "Otros")
     # fallback below would quietly file every human-labeled Henkel as "Otros".
     "Henkel": "Henkel", "Otros": "Otros",
+    # Topex sale de "Otros" y pasa a clase propia: tiene 239 recortes etiquetados,
+    # comparable a Afix (284), y es el competidor mas presente en estas gondolas
+    # despues de Sika. Dentro de "Otros" era la mayoria de esa clase, asi que
+    # "Otros" pasa a significar lo que deberia -- marcas sueltas y poco frecuentes.
+    "Topex": "Topex",
 }
 
 # Same reporting target, but Henkel's sub-brands stay separate during TRAINING.

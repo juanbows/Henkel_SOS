@@ -25,13 +25,13 @@ IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 # rollup is the identity. Afix stays its own bucket ON PURPOSE: folding it into
 # Henkel is exactly what this mapping used to do and what the report must not do.
 BRAND_TO_PRODUCER = {
-    "Henkel": "Henkel", "Afix": "Afix", "Sika": "Sika", "Otros": "Otros",
+    "Henkel": "Henkel", "Afix": "Afix", "Sika": "Sika", "Topex": "Topex", "Otros": "Otros",
     # A facing whose brand the classifier cannot read. It is reported as such
     # instead of being credited to a brand -- see build_brand_dataset.py.
     "No identificado": "No identificado",
     # Legacy 7-class outputs, in case an older checkpoint is loaded.
     "Sista": "Henkel", "Pattex": "Henkel", "Loctite": "Henkel",
-    "Topex": "Otros", "Soudal": "Otros", "Pega Stic": "Otros",
+    "Soudal": "Otros", "Pega Stic": "Otros",
 }
 
 
