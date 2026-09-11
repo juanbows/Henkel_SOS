@@ -90,6 +90,7 @@ wandb/
 !data/interim/crops/reviewed_boxes.csv
 !data/interim/crops/calle80_negatives.csv
 !data/interim/crops/topex_mined.csv
+!data/interim/crops/marcas_mined.csv
 
 # The active detector's best.pt (~19MB) is force-added, not un-ignored here:
 # un-ignoring it would need a negation for every directory level of

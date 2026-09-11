@@ -35,9 +35,16 @@ LOTE2_CROPS_DIR = Path("data/interim/crops/nuevos_crops")
 #
 # Los recortes viven en las dos carpetas, asi que el archivo aparece dos veces y
 # la que no corresponde simplemente no encuentra el jpg.
+# marcas_mined.csv extiende la misma idea a Henkel, Afix y Sika. Cada clase se
+# reviso en hoja de contacto antes de aceptarla: Henkel 50/50, Sika 50/50, Afix
+# 49/50. "No identificado" se probo y se descarto -- solo 78% de precision, y una
+# etiqueta de ilegible sobre algo que si se lee ensena a abstenerse cuando no
+# corresponde, que es el error opuesto al que esa clase existe para evitar.
 EXTRA_SOURCES = [
     (Path("data/interim/crops/topex_mined.csv"), LOTE1_CROPS_DIR),
     (Path("data/interim/crops/topex_mined.csv"), LOTE2_CROPS_DIR),
+    (Path("data/interim/crops/marcas_mined.csv"), LOTE1_CROPS_DIR),
+    (Path("data/interim/crops/marcas_mined.csv"), LOTE2_CROPS_DIR),
 ]
 
 BRAND_ALIASES = {
