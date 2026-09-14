@@ -11,15 +11,17 @@ function formatDateTime(iso: string): string {
   });
 }
 
-// Reporting classes the model predicts today (Henkel / Afix / Sika / Otros).
-// The individual brand names are kept so an older checkpoint still colours.
+// Los mismos colores que usa scripts/render_demo.py. Tienen que coincidir: si la
+// diapositiva pinta Sika de naranja y la aplicacion de rojo, en vivo se ve otra
+// cosa que en la presentacion. Sika salio del rojo oscuro justamente porque era
+// indistinguible del rojo Henkel en la barra de participacion.
 const BRAND_COLORS: Record<string, string> = {
   Henkel: "#e1000f",
-  Afix: "#6a1b9a",
-  Sika: "#c62828",
+  Afix: "#8c3cbe",
+  Sika: "#ffaa00",
   Topex: "#28aa6e",
-  Otros: "#78716c",
-  "No identificado": "#a8a29e",
+  Otros: "#828282",
+  "No identificado": "#5ac8eb",
   Sista: "#00897b",
 
   Pattex: "#212121",

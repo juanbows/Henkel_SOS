@@ -719,7 +719,9 @@ p.screen-sub {
   gap: 6px;
   font-size: 12px;
   font-weight: 600;
-  width: 82px;
+  /* "No identificado" no entra en 82px y quedaba cortado a "No identific".
+     El ancho lo fija la etiqueta mas larga para que las barras sigan alineadas. */
+  width: 112px;
   flex: none;
   white-space: nowrap;
   overflow: hidden;
