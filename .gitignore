@@ -98,3 +98,15 @@ wandb/
 # name. `git add -f <path>` once per promotion keeps it a deliberate act, and git
 # tracks it normally from then on. Rejected candidates stay out -- the report in
 # docs/ says why they lost, and they can be retrained.
+
+# Entregable de la demo: la fotografia que se sube, la imagen que la aplicacion
+# devuelve y sus parametros exactos. Van al repo porque sin ellas una maquina
+# recien clonada no puede reproducir la presentacion.
+!runs/reports/GONDOLA_CALLE80.jpg
+!runs/reports/demo_calle80_final.jpg
+!runs/reports/demo_725.jpg
+!runs/reports/demo_calle80_parametros.txt
+!runs/recognition/convnext_725_alternativo/
+!runs/recognition/convnext_725_alternativo/best.pt
+!runs/recognition/convnext_725_alternativo/classes.json
+!runs/recognition/convnext_725_alternativo/model_meta.json

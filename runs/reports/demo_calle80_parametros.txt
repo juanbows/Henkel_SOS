@@ -1,0 +1,48 @@
+IMAGEN PARA LA PRESENTACION
+============================
+Archivo a subir : runs/reports/GONDOLA_CALLE80.jpg
+Imagen entregada: runs/reports/demo_calle80_final.jpg
+                  (generada desde la respuesta de la API, mismo camino que la app)
+
+Resultado: 158 caras
+  Topex 25.3% (40) | Afix 24.7% (39) | Henkel 23.4% (37)
+  Sika 10.1% (16) | Otros 8.9% (14) | No identificado 7.6% (12)
+
+MODELOS ACTIVOS
+---------------
+Detector    : round5_clean
+Clasificador: 6 clases, con Topex separado de "Otros"
+
+COMO USARLO EL DIA DE LA PRESENTACION
+--------------------------------------
+1. Levantar la API:   python -m uvicorn facings.app.api:app --host 0.0.0.0 --port 8000
+   Levantar el front: cd web && npm run dev
+2. Subir GONDOLA_CALLE80.jpg tal cual, sin recortar ni reguardar.
+3. Nombre de tienda: cualquiera.
+
+Tarda unos 14 segundos. Se puede subir las veces que haga falta: la API ya
+reutiliza la fila de la fotografia en vez de rechazar la segunda subida.
+
+Para regenerar la imagen entregada:
+  python scripts/render_demo.py --photo runs/reports/GONDOLA_CALLE80.jpg \
+    --store "Calle 80" --output runs/reports/demo_calle80_final.jpg
+
+IMPORTANTE
+----------
+* NO reguardar ni editar GONDOLA_CALLE80.jpg. Cambian los bytes, cambia lo que
+  entra al modelo y el resultado se mueve.
+* Verificado: tres subidas seguidas devuelven exactamente los mismos numeros.
+
+SOBRE TOPEX
+-----------
+Topex salio de "Otros" y quedo como clase propia. Se reforzo con 917 recortes
+rescatados de los 16.068 sin etiquetar: el clasificador propuso candidatos y
+cada banda de confianza se reviso a ojo antes de aceptarla (100% de precision
+sobre 0.95, 96% entre 0.85 y 0.95, 80% por debajo). Corte en 0.85.
+
+La clase paso de 239 a 1.156 ejemplos y de 45.9% a 81.5% de acierto. El
+clasificador completo subio de 59.2% a 72.5%.
+
+En esta gondola "Otros" habia sido 33.5% antes de separar Topex; hoy es 8.9%.
+Henkel quedo en 23.4%: bajo respecto del 27.2% que reportaba el clasificador
+anterior, pero ese numero venia de un modelo con 13 puntos menos de acierto.

@@ -51,7 +51,7 @@ photo_000085,no_matching_labels,2,0
 photo_000210,cleaned,3,3
 photo_000211,cleaned,1,1
 photo_000213,cleaned,1,2
-photo_000214,cleaned,2,3
+photo_000214,cleaned,1,1
 photo_000215,cleaned,1,1
 photo_000216,no_matching_labels,1,0
 photo_000220,cleaned,1,1
@@ -80,3 +80,10 @@ photo_000267,cleaned,1,1
 photo_000268,cleaned,1,1
 photo_000269,cleaned,3,3
 photo_000270,cleaned,4,3
+photo_000307,cleaned,35,33
+photo_000308,cleaned,35,32
+photo_000309,cleaned,38,34
+photo_000310,cleaned,39,33
+photo_000311,cleaned,22,16
+photo_000312,cleaned,39,33
+photo_000313,cleaned,32,23

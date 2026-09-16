@@ -14,6 +14,8 @@ copiar nada a mano entre máquinas.
 | Detector activo | `runs/detect/runs/detection/round5_clean/weights/best.pt` | 19 MB, es el que sirve la API |
 | Puntero de modelo | `runs/detection/active_model.json` | apunta al peso de arriba |
 | Clasificador de marcas | `runs/recognition/convnext_tiny_sku_embeddings/` | `best.pt` es solo la cabeza (~32 KB) |
+| Clasificador alternativo | `runs/recognition/convnext_725_alternativo/` | el de 72,5 %; ver `docs/demo-calle80.md` |
+| Entregable de la demo | `runs/reports/GONDOLA_CALLE80.jpg` y `demo_calle80_final.jpg` | la fotografía que se sube y lo que devuelve |
 | **Fotos normalizadas** | *no está* | se regenera, ver paso 3 |
 | **Dataset YOLO** | *no está* | se regenera, ver paso 4 |
 | **Pesos de rondas rechazadas** | *no está* | round6_sept perdió; `docs/evaluacion-ronda6.md` dice por qué |
@@ -55,11 +57,15 @@ scripts/train_round.sh round7 configs/detection_round6.yaml   # ver "Entrenar" a
 Para levantar la app en local:
 
 ```bash
-python -m uvicorn facings.app.api:app --port 8000   # API
-cd web && npm install && npm run dev                # front en :3000
+python -m uvicorn facings.app.api:app --host 0.0.0.0 --port 8000   # API
+cd web && npm install && npm run dev                              # front en :3000
 ```
 
-La API tarda ~9 s por foto (imgsz 2560 con TTA). Eso es esperado, no es un cuelgue.
+`--host 0.0.0.0` no es opcional: atado solo al loopback, un navegador que corre
+fuera de ese entorno (Windows sobre WSL) no llega a la API y la pantalla de
+análisis se queda esperando.
+
+La API tarda entre 4 y 14 s por foto según si el modelo ya está caliente.
 
 ## Verificar que quedó bien
 
@@ -110,6 +116,19 @@ La palanca para el próximo salto es más revisión humana, no más fotos. Para 
 está `review-app/` (app independiente, etiquetado anónimo). Con ~1000 negativos
 marcados en vez de 180 el efecto sería otro.
 
-El clasificador de marcas está en 80.5% sobre Henkel / Afix / Sika / Otros, con
-Afix en 93.5% y Henkel en 69.1% — ese 69.1% es el techo de esa parte, y necesita
-más ejemplos de Sista etiquetados.
+El clasificador de marcas es otra historia: pasó de 61.9% a **85.6%** rescatando
+4.218 recortes que ya estaban en el proyecto sin etiquetar. El modelo propuso los
+candidatos y cada clase se verificó en hoja de contacto antes de aceptarla —
+Henkel 50/50, Sika 50/50, Afix 49/50, todos por encima de 0.85 de confianza. Eso
+es etiquetado asistido, no self-training: la diferencia es que alguien miró las
+imágenes, que es justo lo que faltó en las rondas 6 y 7.
+
+Hoy son seis clases: Henkel 85.2%, Afix 96.3%, Sika 83.1%, Topex 85.7%,
+No identificado 73.7% y Otros 56.1%. **Otros es lo que queda flojo** — se quedó en
+159 ejemplos mientras las demás se triplicaron. Hay 147 candidatos sin verificar
+para esa clase, que es el próximo paso obvio y barato.
+
+"No identificado" se probó para minar y se descartó: su banda mide ~78% de
+precisión, con topex y Pattex perfectamente legibles marcados como ilegibles. Una
+etiqueta falsa de ilegible enseña a abstenerse cuando la marca sí se lee, que es
+el error opuesto al que esa clase existe para evitar.
