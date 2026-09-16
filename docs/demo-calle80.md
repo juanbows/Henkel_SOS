@@ -16,11 +16,28 @@ cp .env.example .env          # completar con las credenciales de Supabase
 cp web/.env.local.example web/.env.local
 
 cd web && npm install && cd ..
+
+python scripts/preparar_demo.py
 ```
 
 Las credenciales de Supabase no viajan en el repo y hay que copiarlas a mano
 desde la máquina original. Sin ellas la API arranca pero falla al guardar la
-captura.
+captura con un 502.
+
+## Correr `preparar_demo.py` con internet, antes del evento
+
+No es opcional y conviene hacerlo con tiempo. El `best.pt` del clasificador pesa
+27 KB porque guarda **solo la cabeza entrenada**: el backbone ConvNeXt son pesos
+estándar de timm que no están en el repositorio y se descargan de HuggingFace la
+primera vez que se carga el modelo, unos 110 MB.
+
+Es decir: **el primer arranque de la API en una máquina nueva necesita internet.**
+Si la sala del evento tiene el wifi lento o bloquea HuggingFace, la API no
+levanta. El script fuerza esa descarga y después verifica que todo lo demás esté;
+una vez que corrió sin errores, la demostración funciona sin red.
+
+También avisa si no hay GPU. Sobre CPU la inferencia corre, pero mucho más lenta:
+los 4 a 14 segundos se van a minutos, que en vivo es otra cosa.
 
 ## Levantar la aplicación
 
