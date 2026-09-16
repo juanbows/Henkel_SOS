@@ -2,11 +2,16 @@
 
 Proyecto local para deteccion de facings, reconocimiento de SKU y calculo de share-of-shelf en gondolas de adhesivos/selladores.
 
+> **Para correr la demostración de la calle 80**, que es lo que se muestra en
+> la presentación: `docs/demo-calle80.md`. Tiene el inventario de qué es cada
+> archivo, los dos clasificadores disponibles y cómo cambiar entre ellos.
+
 La arquitectura propuesta separa el problema en tres capas:
 
 1. Deteccion de facings/productos visibles con YOLO a alta resolucion.
 2. Reconocimiento fino de SKU mediante embeddings y busqueda en galeria FAISS.
 3. Logica de estante para conteos, filas, share-of-shelf y planograma.
+
 
 ## Entorno recomendado
 
