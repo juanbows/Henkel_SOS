@@ -106,6 +106,8 @@ wandb/
 !runs/reports/demo_calle80_final.jpg
 !runs/reports/demo_725.jpg
 !runs/reports/demo_calle80_parametros.txt
+!runs/reports/alternativas/
+!runs/reports/alternativas/**
 !runs/recognition/convnext_725_alternativo/
 !runs/recognition/convnext_725_alternativo/best.pt
 !runs/recognition/convnext_725_alternativo/classes.json

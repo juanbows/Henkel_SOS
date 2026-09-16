@@ -111,6 +111,21 @@ Para volver:
 git checkout runs/recognition/convnext_tiny_sku_embeddings/best.pt
 ```
 
+## Probar con las otras fotografías
+
+`fotos80/` tiene las siete del punto de venta y se pueden subir tal cual, sin
+normalizar ni recortar. `runs/reports/alternativas/` tiene la salida de cada una
+con el modelo activo, más una tabla con el reparto de marcas, para saber qué
+esperar antes de elegir una en vivo.
+
+Dos advertencias sobre esas alternativas. Van **sin encuadre**, así que salen más
+sucias que el entregable: `photo_000313` aparece ahí con 222 caras y 14,4 % sin
+identificar, contra las 158 caras y 7,6 % de la versión recortada. Y cuatro de las
+siete tienen bastante cartelería de marca y bandejas con ficha impresa, que el
+sistema cuenta como caras; en esas la fracción no identificada pasa del 25 %.
+
+La segunda mejor es `photo_000311`, con la participación de Henkel más alta.
+
 ## Parámetros exactos
 
 En `runs/reports/demo_calle80_parametros.txt`. Resumen:
