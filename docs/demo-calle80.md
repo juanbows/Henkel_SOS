@@ -93,6 +93,12 @@ los 4 a 14 segundos se van a minutos, que en vivo es otra cosa.
 
 ## Levantar la aplicación
 
+Para la presentación se usa la aplicación **local**, no la desplegada en Vercel.
+Existe <https://henkel-sos.vercel.app>, pero ahí solo vive la interfaz: sigue
+llamando a la API de la máquina local, y Chrome pide permiso de acceso a la red
+local antes de dejarla. Un diálogo inesperado delante de gente no vale la pena.
+El detalle está en `despliegue-vercel.md`.
+
 Dos terminales:
 
 ```bash

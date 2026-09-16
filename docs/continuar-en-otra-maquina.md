@@ -1,6 +1,6 @@
 # Continuar el proyecto en otra máquina
 
-Estado al 2026-09-07. Todo lo que sigue está en el repo remoto; no hace falta
+Estado al 2026-09-16. Todo lo que sigue está en el repo remoto; no hace falta
 copiar nada a mano entre máquinas.
 
 ## Qué está en el repo y qué no
@@ -19,6 +19,8 @@ copiar nada a mano entre máquinas.
 | **Fotos normalizadas** | *no está* | se regenera, ver paso 3 |
 | **Dataset YOLO** | *no está* | se regenera, ver paso 4 |
 | **Pesos de rondas rechazadas** | *no está* | round6_sept perdió; `docs/evaluacion-ronda6.md` dice por qué |
+| Imagen Docker de la API | `deploy/huggingface/` | Dockerfile CPU + requirements minimo; se construye, no viaja |
+| Script de despliegue | `scripts/desplegar_api_hf.py` | publica la API en un Space; necesita `HF_TOKEN` en `.env` |
 
 Los secretos nunca se suben: `.env`, `web/.env.local` y `review-app/.env.local`
 están en `.gitignore`. En la máquina nueva se copian desde los `.example`
@@ -100,6 +102,41 @@ promueve, hay que subir el peso nuevo a mano porque `runs/**` está ignorado:
 ```bash
 git add -f runs/detect/runs/detection/round7/weights/best.pt runs/detection/active_model.json
 ```
+
+## Despliegue (estado al 2026-09-16)
+
+| Qué | Dónde | Estado |
+|---|---|---|
+| Frontend principal | <https://henkel-sos.vercel.app> | desplegado y funcionando |
+| App de revisión de recortes | <https://henkel-sos-review.vercel.app> | desplegada, autónoma (habla directo con Supabase) |
+| API de inferencia | Hugging Face Spaces | **preparada y verificada, sin publicar: falta el token** |
+
+**Lo que hay que saber antes de tocar nada:** la API **no puede** correr en
+Vercel. Sus funciones topan en 250 MB descomprimidos y solo torch pesa 1,2 GB.
+No es configurable, es un límite de la plataforma.
+
+La solución está lista en `deploy/huggingface/`: un Dockerfile con torch en
+variante CPU, verificado en local de punta a punta. El dato que la habilita es
+que **la inferencia en CPU tarda ~11 s y devuelve exactamente el mismo resultado
+que en GPU** (158 caras sobre la foto de la demo, mismo reparto por marca), con
+un pico de 976 MB de RAM. La documentación vieja decía "minutos" y estaba mal.
+
+Para publicarla hace falta un paso humano que no está hecho: crear una cuenta
+gratuita en HuggingFace, sacar un token de tipo Write y ponerlo en `.env` como
+`HF_TOKEN`. Después:
+
+```bash
+python scripts/desplegar_api_hf.py
+```
+
+El detalle completo —qué se descartó y por qué, cómo probar la imagen en local,
+y la advertencia de que el endpoint queda público— está en
+`docs/despliegue-api-gratis.md`. Lo específico de Vercel, en
+`docs/despliegue-vercel.md`.
+
+**Para la presentación esto no cambia nada:** `docs/demo-calle80.md` sigue
+mandando usar la API local, porque un Space dormido tarda en despertar y depende
+del wifi de la sala.
 
 ## Dónde está el proyecto parado
 

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import base64
 import io
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -34,7 +35,15 @@ from facings.detection import model_registry
 from facings.detection.inference_service import decode_upload, load_detector, run_inference
 from facings.recognition.classify_brand import aggregate_share, build_transform, classify_detections, load_model
 
-CORS_ORIGINS = ["http://localhost:3000"]
+# El front vive en dos sitios: `npm run dev` en la maquina de la demo, y el
+# despliegue de Vercel. El de Vercel tiene que figurar aca o el navegador corta
+# la peticion por CORS antes de enviarla -- da igual donde corra esta API, sea en
+# localhost o en el Space de HuggingFace (ver docs/despliegue-api-gratis.md).
+# CORS_EXTRA_ORIGINS (separados por coma) suma otros origenes sin tocar codigo.
+CORS_ORIGINS = [
+    "http://localhost:3000",
+    "https://henkel-sos.vercel.app",
+] + [o.strip() for o in os.environ.get("CORS_EXTRA_ORIGINS", "").split(",") if o.strip()]
 BRAND_CHECKPOINT_DIR = Path("runs/recognition/convnext_tiny_sku_embeddings")
 BRAND_MIN_CONFIDENCE = 0.0  # report the top-1 guess as-is; the frontend shows confidence per box
 
