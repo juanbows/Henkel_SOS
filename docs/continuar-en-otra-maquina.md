@@ -109,30 +109,35 @@ git add -f runs/detect/runs/detection/round7/weights/best.pt runs/detection/acti
 |---|---|---|
 | Frontend principal | <https://henkel-sos.vercel.app> | desplegado y funcionando |
 | App de revisión de recortes | <https://henkel-sos-review.vercel.app> | desplegada, autónoma (habla directo con Supabase) |
-| API de inferencia | Hugging Face Spaces | **preparada y verificada, sin publicar: falta el token** |
+| API de inferencia | Oracle Cloud Always Free | **preparada, pendiente de que exista la VM** |
 
 **Lo que hay que saber antes de tocar nada:** la API **no puede** correr en
 Vercel. Sus funciones topan en 250 MB descomprimidos y solo torch pesa 1,2 GB.
 No es configurable, es un límite de la plataforma.
 
-La solución está lista en `deploy/huggingface/`: un Dockerfile con torch en
-variante CPU, verificado en local de punta a punta. El dato que la habilita es
-que **la inferencia en CPU tarda ~11 s y devuelve exactamente el mismo resultado
-que en GPU** (158 caras sobre la foto de la demo, mismo reparto por marca), con
-un pico de 976 MB de RAM. La documentación vieja decía "minutos" y estaba mal.
+El dato que habilita cualquier alternativa CPU es el mismo: **la inferencia en
+CPU tarda ~9-11 s y devuelve exactamente el mismo resultado que en GPU** (158
+caras sobre la foto de la demo, mismo reparto por marca), con un pico de
+976 MB de RAM. La documentación vieja decía "minutos" y estaba mal.
 
-Para publicarla hace falta un paso humano que no está hecho: crear una cuenta
-gratuita en HuggingFace, sacar un token de tipo Write y ponerlo en `.env` como
-`HF_TOKEN`. Después:
+**Hugging Face Spaces se probó primero y se descartó** (2026-09-16): Spaces
+con SDK Docker dejó de estar en el plan gratuito, ahora pide suscripción PRO
+($9/mes). El Dockerfile que se armó para eso (`deploy/huggingface/`) no se
+tiró — es genérico y sirve igual para cualquier Docker host, así que es el
+mismo que usa la alternativa de abajo sin modificarlo.
 
-```bash
-python scripts/desplegar_api_hf.py
-```
+**Se optó por Oracle Cloud Always Free** en su lugar: gratis para siempre (no
+es una prueba con fecha de vencimiento), 4 OCPU / 24 GB en el tier gratis —
+de sobra. La diferencia es que no hay un botón "deploy": hay que crear la
+cuenta y la VM a mano en la consola de Oracle (paso humano, no
+automatizable), y recién ahí un script hace el resto — instala Docker, abre
+el firewall del sistema operativo, y levanta la API detrás de Caddy con HTTPS
+automático (via `sslip.io`, sin comprar un dominio). Todo el detalle está en
+`deploy/oracle/README.md`.
 
-El detalle completo —qué se descartó y por qué, cómo probar la imagen en local,
-y la advertencia de que el endpoint queda público— está en
-`docs/despliegue-api-gratis.md`. Lo específico de Vercel, en
-`docs/despliegue-vercel.md`.
+Si en algún momento se prefiere volver al camino de Hugging Face (pagando
+PRO), `docs/despliegue-api-gratis.md` y `scripts/desplegar_api_hf.py` siguen
+intactos y funcionando. Lo específico de Vercel, en `docs/despliegue-vercel.md`.
 
 **Para la presentación esto no cambia nada:** `docs/demo-calle80.md` sigue
 mandando usar la API local, porque un Space dormido tarda en despertar y depende
