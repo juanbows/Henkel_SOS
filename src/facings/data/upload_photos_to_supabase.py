@@ -53,7 +53,10 @@ def sha256_of(path: Path) -> str:
 
 
 def slugify(text: str) -> str:
-    return "".join(c if c.isalnum() else "_" for c in text.strip().upper())
+    # str.isalnum() is Unicode-aware and accepts letters like "Ñ" or "É",
+    # which Supabase Storage's object-key validation rejects outright
+    # ("InvalidKey") -- also require isascii() so only plain A-Z0-9 survive.
+    return "".join(c if c.isalnum() and c.isascii() else "_" for c in text.strip().upper())
 
 
 def get_or_create_store(client, store_name: str) -> str:
