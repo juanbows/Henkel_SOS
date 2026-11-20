@@ -1,31 +1,45 @@
 # Ronda 8: 2.300 fotos de campo, un test ciego y dos modelos nuevos
 
 Del 2026-11-06 al 2026-11-20. Es el estado actual del sistema: lo que sirve la API
-desde el 2026-11-20 sale de acá.
+desde el 2026-11-20 sale de acá. La historia en orden está en
+[bitacora-ronda8.md](bitacora-ronda8.md); las fotos para la presentación, en
+[presentacion.md](presentacion.md).
 
 ## Resultado
 
 Medido sobre un **test ciego** de 8 fotografías (sección 6). Ninguna de las 8 se usó
-para entrenar ni para elegir un umbral.
+para entrenar ni para elegir un umbral. La verdad son los **1.547 productos físicos**
+de esas fotos, no las cajas: una segunda caja sobre el mismo tubo es un duplicado, no
+un segundo producto.
 
 | | Sistema anterior | Ahora |
 |---|---|---|
 | Detector | `round5_clean` | **`round8_e30`** |
-| Clasificador | `convnext_tiny_sku_embeddings` + reglas geométricas | **`brand_r8_v2`** + filtro «No producto» |
-| Error del share por marca, por foto | 8,35 puntos (IC95 7,26-9,56) | **1,78 puntos** (IC95 1,31-2,28) |
-| Error del share de Henkel | 9,22 puntos (IC95 3,45-17,25) | **2,01 puntos** (IC95 1,37-2,69) |
-| Acierto de marca por caja | 64,2 % | **86,6 %** |
-| Precisión al nombrar una marca | 79,1 % | **90,9 %** |
-| Productos que encuentra el detector (recall relativo) | 71,6 % | **94,1 %** |
-| Cajas del detector que son producto | 86,1 % | **92,1 %** |
+| Clasificador | `convnext_tiny_sku_embeddings` + reglas geométricas | **`brand_r8_v2`** + filtro «No producto» + limpieza de duplicados |
+| Error del share por marca, por foto | 8,58 puntos (IC95 7,27-10,04) | **1,80 puntos** (IC95 1,53-2,08) |
+| Error del share de Henkel | 14,05 puntos (IC95 6,57-23,63) | **2,55 puntos** (IC95 1,52-3,86) |
+| Marca correcta, por producto encontrado | 64,4 % | **89,3 %** |
+| Productos distintos encontrados | 76,5 % | **93,1 %** |
+| Cajas que son un producto nuevo (ni duplicado ni cartel) | 81,0 % | **92,5 %** |
 
 El error de share es lo que ve el cliente: cuántos puntos se aleja, en promedio, el
-porcentaje de cada marca en una foto del porcentaje verdadero de esa foto.
+porcentaje de cada marca en una foto del porcentaje verdadero de esa foto. Lo calcula
+`facings.pipeline.evaluate_blind_products`; los reportes son
+`runs/reports/blind_fisico_*.json`.
 
 Las dos mejoras se miden por separado y suman:
-- **Clasificador.** Con el mismo detector anterior, cambiar solo el clasificador baja
-  el error de 8,35 a 2,27 puntos.
-- **Detector.** Cambiar además el detector lo baja de 2,27 a 1,78 puntos.
+- **Clasificador.** Con el detector anterior, el clasificador nuevo con su filtro y la
+  limpieza de duplicados bajan el error de 8,58 a 2,98 puntos.
+- **Detector.** Cambiar además el detector lo baja de 2,98 a 1,80 puntos.
+
+> **Corrección del 2026-11-20.** La primera versión de este documento reportaba 1,78
+> puntos y un recall de 94,1 % contra 71,6 %. Esas cifras calificaban cada caja contra
+> su propia etiqueta, y así no se ven los duplicados: una caja sobre la tapa de un tubo
+> ya contado lleva la etiqueta del tubo y cuenta como un acierto. El detector nuevo
+> dejaba 833 duplicados en 2.342 cajas, que inflaban su conteo (las 314 «caras» de la
+> demo) y su recall. Se descubrió al revisar fotos para una presentación. Desde ese día
+> la API elimina los duplicados (sección 5) y la medida es por producto físico
+> (sección 6).
 
 ## 1. Por qué esta ronda
 
@@ -321,6 +335,30 @@ afinaba solo la cabeza y recortaba el centro de la imagen.
 batch 4 la memoria de video llegaba a 9,5 GB en una tarjeta de 8 y se derramaba a la
 RAM.
 
+**Limpieza de duplicados.** El detector pone una caja sobre el tubo entero y otras
+sobre su tapa o su mitad. NMS las deja pasar porque su IoU con la caja completa es
+bajo. `classify_brand.drop_duplicates` corre después del filtro «No producto» y deja
+una caja por producto, en dos pasos:
+1. **Solape.** De la caja más confiable a la menos, descarta la que tiene IoU ≥ 0,5
+   con una ya aceptada.
+2. **Anidamiento.** Una caja con al menos el 80 % de su área dentro de otra es una
+   parte de ella (tapa, etiqueta, medio tubo) y se descarta, aunque tenga más
+   confianza: el detector suele estar más seguro de la tapa que del tubo. La excepción
+   es una caja que contiene dos o más cajas de altura completa lado a lado: esa abarca
+   varios productos, y es ella la que se descarta.
+
+Va después del filtro porque una caja «No producto» sobre una tapa puede tener más
+confianza que el tubo. Si la limpieza fuera primero, se quedaría con la tapa, el
+filtro la quitaría y el producto se perdería.
+
+Los umbrales son los estándar. El segundo paso se diseñó mirando fotos candidatas para
+una presentación (de `val_new` y `test_time`, ninguna del test ciego) y se midió una
+sola vez en el test ciego. La primera versión, que solo descartaba la caja anidada
+cuando era la menos confiable, dejaba 140 duplicados y 2,32 puntos de error.
+
+El origen está en las pseudo-etiquetas: `round5_clean` ya dejaba un 16,6 % de
+cajas anidadas, y `round8` aprendió a hacerlo más (36,9 %).
+
 El mejor punto, la época 30, se copió a
 `runs/detect/runs/detection/round8_e30/weights/best.pt`, una ruta que ningún
 entrenamiento posterior pisa. Se le quitó el estado del optimizador, de 76 a 19 MB.
@@ -339,57 +377,63 @@ elegidas **antes** de ver ningún resultado (`data/interim/blind_test/blind_phot
 Las 1.762 cajas que `round5_clean` propone en ellas se etiquetaron a ciegas: hojas
 barajadas, sin ver la predicción.
 
-**Qué se mide.** `facings.pipeline.evaluate_blind_test`:
-- **Detección:** qué fracción de las cajas conservadas son producto, y qué fracción
-  de los productos reales se conserva.
-- **Marca:** acierto en productos reales; precisión cuando el sistema nombra una marca
-  («No identificado» es abstenerse, no un error de marca); tasa de abstención.
-- **Share:** para cada foto, la diferencia absoluta entre el porcentaje predicho de
-  cada marca y el verdadero, promediada en las 6 marcas reportadas y en las 8 fotos.
-  Intervalo de confianza por bootstrap sobre las fotos.
+**Por producto físico, no por caja.** `facings.pipeline.evaluate_blind_products`:
+- **La verdad.** Se juntan todas las cajas etiquetadas de todos los detectores. Cada
+  caja se agrupa con una más grande cuando el IoU es ≥ 0,5 o cuando al menos el 80 %
+  de su área cae dentro de ella. Cada grupo es un objeto físico, y es un producto
+  salvo que todas sus cajas digan «No producto». Las 2.478 cajas etiquetadas dan
+  1.802 objetos, de los cuales 1.547 son productos.
+- **Cada caja conservada** del sistema se empareja con un producto. La primera que cae
+  sobre un producto cuenta; las siguientes son duplicados; las que no caen sobre
+  ninguno son carteles o estantes.
+- **Marca:** acierto sobre los productos encontrados.
+- **Share:** en cada foto, el porcentaje de cada marca sobre las cajas conservadas
+  (duplicados incluidos, porque eso es lo que muestra el reporte) contra el porcentaje
+  verdadero sobre los productos. Se promedia la diferencia absoluta en las 6 marcas
+  reportadas y en las 8 fotos. El intervalo de confianza se saca por bootstrap sobre
+  las fotos.
 
-**Comparar detectores sin castigar lo que encuentran.** Las etiquetas cubren las cajas
-de `round5_clean`. Un detector nuevo propone otras, y medirlo solo sobre las viejas
-contaría cada hallazgo como error. `facings.pipeline.compare_detectors_blind` hace
-tres cosas:
-1. Junta las cajas de todos los detectores.
-2. Las que no coinciden con ninguna etiquetada (IoU < 0,5) van a etiquetar. Fueron
-   716, con la suscripción.
-3. Mide el recall de cada detector contra la unión de productos reales que encontró
-   cualquiera.
+**Cómo se consiguieron las etiquetas de las cajas nuevas.** Las etiquetas originales
+cubren las cajas de `round5_clean`. Un detector nuevo propone otras.
+`facings.pipeline.compare_detectors_blind` junta las cajas de todos los detectores y
+manda a etiquetar las que no coinciden con ninguna ya etiquetada (IoU < 0,5). Fueron
+716, etiquetadas con la suscripción. El recall es **relativo**: un producto que
+ningún detector propuso sigue invisible.
 
-Es **recall relativo**: un producto que ningún detector propuso sigue invisible.
+**Resultados.** Todos con la API a 2560 px con TTA:
 
-**Resultados.** Todos con `brand_r8_v2`, filtro 0,3 y la API a 2560 px con TTA:
-
-| Detector | Precisión de cajas | Recall relativo | Cajas conservadas | Marca | Share | Henkel |
-|---|---|---|---|---|---|---|
-| `round5_clean` | 86,1 % | 71,6 % | 1.534 | 89,3 % | 2,27 | 2,26 |
-| **`round8_e30` a 2560** | **92,1 %** | **94,1 %** | 2.342 | 86,6 % | **1,78** | **2,01** |
-| `round8_e30` a 1600 | 91,8 % | 91,3 % | 2.155 | 87,1 % | 1,79 | 2,12 |
-
-La precisión de cajas de esta tabla es del detector solo; las cifras de detección de
-las secciones 4 y 7 son después del filtro «No producto». Los reportes están en
-`runs/reports/blind_*.json`.
+| Sistema | Cajas | Productos encontrados | Duplicados | Carteles | Marca | Share | Henkel |
+|---|---|---|---|---|---|---|---|
+| anterior: `round5_clean` + clasificador anterior + reglas | 1.460 | 1.183 (76,5 %) | 206 | 71 | 64,4 % | 8,58 | 14,05 |
+| `round5_clean` + `brand_r8_v2` + limpieza | 1.291 | 1.231 (79,6 %) | 31 | 29 | 90,6 % | 2,98 | 5,46 |
+| `round8_e30` + `brand_r8_v2`, **sin** limpieza | 2.342 | 1.455 (94,1 %) | **833** | 54 | 88,4 % | 3,63 | 4,50 |
+| **`round8_e30` + `brand_r8_v2` + limpieza (activo)** | 1.558 | **1.441 (93,1 %)** | 73 | 44 | 89,3 % | **1,80** | **2,55** |
+| `round8_e30` a 1600 px + limpieza | 1.521 | 1.420 (91,8 %) | 52 | 49 | 90,1 % | 1,81 | 2,56 |
 
 **Cómo leerlo.**
-- El detector nuevo encuentra un tercio más de productos reales y propone menos
-  basura.
-- El acierto de marca por caja baja de 89,3 a 86,6 % porque los productos que se
-  suman son los difíciles: tapados, de lado, lejanos. Muchos terminan en «No
-  identificado» (la abstención sube de 14,7 a 18,9 %).
-- El share igual mejora, porque cuenta más de la góndola real.
-- A 1600 px rinde casi igual. Se sirve a 2560 porque es lo que ya hace la API y lo
-  que se midió.
+- **El detector nuevo encuentra más productos distintos:** 93,1 % contra 79,6 %. Son
+  productos tapados, de lado o lejanos que el anterior no veía.
+- **Sin limpieza, ese avance se pierde en el share.** Un tercio de sus cajas eran
+  duplicados (tapa, mitad o cuerpo del mismo tubo), que NMS deja pasar porque su IoU
+  con la caja completa es bajo. No se reparten igual entre marcas, así que sesgan el
+  reparto: 3,63 puntos de error, peor que el detector anterior.
+- **Con la limpieza** quedan 73 duplicados de 1.558 cajas, y el error baja a 1,80.
+- **A 1600 px** da lo mismo (1,81). Se sigue sirviendo a 2560; en CPU, 1600 sería
+  bastante más barato, y es una opción a validar con otras fotos.
+
+**La medida anterior** (`facings.pipeline.evaluate_blind_test`, reportes
+`runs/reports/blind_*.json` sin `fisico`) califica cada caja contra su etiqueta. Sirve
+para comparar clasificadores sobre las mismas cajas, que es como se eligió entre v0,
+v1 y v2. Para comparar detectores no sirve, porque no ve los duplicados.
 
 **Límites, dichos claro.**
 - **Son 8 fotos.** Los intervalos de confianza lo reflejan.
 - **Las etiquetas son de Claude.** Las 716 cajas extra vienen de la suscripción, con
   el 83 % de acuerdo medido arriba, no del etiquetado en sesión. Eso suma ruido justo
   en las cajas que solo ve `round8`.
-- **El share se compara contra los productos de la tabla de cada detector**, no contra
-  la unión. El de `round5_clean` sale optimista, porque no ve el 28 % de los
-  productos.
+- **El agrupamiento en productos físicos usa reglas geométricas.** Dos envases muy
+  pegados pueden caer en un mismo grupo, y una tapa muy desplazada puede quedar como
+  grupo aparte.
 - **Este test califica con un solo detector y un solo umbral.** No debe usarse para
   elegir ninguno de los dos.
 
@@ -408,11 +452,11 @@ suscripción. Doblan los ejemplos de «Otros», la clase más floja, de 537 a 1.
 
   ```bash
   scripts/r8_job.sh train_v3 6G .venv/bin/python -m facings.recognition.train_brand_classifier --config configs/recognition_r8_v3.yaml
-  .venv/bin/python -m facings.pipeline.evaluate_blind_test --classifier runs/recognition/brand_r8_v3 \
-      --labels data/interim/blind_test/labels_round8_2560.csv --no-keep-rules
+  .venv/bin/python -m facings.pipeline.evaluate_blind_products --classifier runs/recognition/brand_r8_v3 \
+      --detector-labels data/interim/blind_test/labels_round8_2560.csv
   ```
 
-  Comparar contra la fila `round8_e30 a 2560` de la sección 6.
+  Comparar contra la fila del sistema activo de la sección 6.
 
 **Afinado corto del detector.** Las últimas épocas de una corrida con coseno, con la
 tasa baja y sin mosaico, suelen dar un empujón que la corrida detenida no recibió.
@@ -425,7 +469,20 @@ scripts/r8_job.sh gpu_guard 256M env CONFIG=configs/detection_r8_ft.yaml RUN=rou
 
 Después hay que volcar sus detecciones en las fotos ciegas y etiquetar las cajas
 nuevas. `scripts/r8_round8_eval.sh` es la secuencia exacta que se usó con
-`round8`; basta cambiar el peso.
+`round8`; basta cambiar el peso y calificar con `evaluate_blind_products`, sumando
+las etiquetas nuevas a `--pool`.
+
+**La escala de entrada con fotos recortadas.** La API procesa toda foto a 2560 px. En
+una foto de góndola completa (4.000 px) eso es reducirla. En un recorte de 1.800 px es
+agrandarla, y los productos quedan bastante más grandes que en entrenamiento: en un
+recorte de prueba, el detector propuso 164 cajas a 2560 px y 133 a 1280, y después de
+los filtros quedaban 48 contra 38, con unos 36 productos visibles. Elegir la escala
+según el tamaño de la foto es una mejora probable, pero hay que validarla con fotos
+etiquetadas que no sean las del test ciego.
+
+**Atacar los duplicados en el origen.** Los aprendió de las pseudo-etiquetas. Aplicar
+`duplicate_free` a las etiquetas en `build_detection_dataset_r8` antes de reentrenar
+debería sacárselos al detector en vez de limpiarlos después.
 
 **Retomar la corrida de 60 épocas** también es posible: `last.pt` de la época 31 está
 en `runs/detect/runs/detection/round8/weights/`. Es lo más caro y lo de menor
@@ -462,6 +519,8 @@ juega en ella. Cuatro cosas evitaron caídas:
   Claude.
 - **Las etiquetas del train viejo.** De 194 recortes sospechosos del train viejo, la
   etiqueta estaba bien en el 5,2 %.
+- **Los primeros números de esta misma ronda.** Ver la corrección al principio: el
+  detector nuevo inflaba el conteo con duplicados y la medida por caja no lo veía.
 - **Un bug que daba error 500.** `crop_box` devolvía un recorte vacío con las cajas de
   ancho cero en el borde de la foto; ahora garantiza al menos un píxel.
 
@@ -474,6 +533,6 @@ juega en ella. Cuatro cosas evitaron caídas:
 | Elegir y etiquetar recortes | `facings.data.select_crops_to_label`, `facings.data.label_with_claude`, `facings.data.label_sheets` (hojas en sesión) |
 | Dataset y entrenamiento del clasificador | `facings.recognition.build_brand_dataset_r8`, `facings.recognition.train_brand_classifier`, `configs/recognition_r8*.yaml` |
 | Dataset y entrenamiento del detector | `facings.data.build_detection_dataset_r8`, `facings.detection.train_yolo`, `configs/detection_r8*.yaml`, `configs/data_r8.yaml` |
-| Evaluación | `facings.pipeline.evaluate_blind_test`, `facings.pipeline.compare_detectors_blind`, `scripts/r8_round8_eval.sh` |
+| Evaluación | `facings.pipeline.evaluate_blind_products` (por producto físico, la que vale), `facings.pipeline.evaluate_blind_test` (por caja, para comparar clasificadores), `facings.pipeline.compare_detectors_blind`, `scripts/r8_round8_eval.sh` |
 | Operación | `scripts/r8_job.sh`, `scripts/r8_gpu_guard.sh` |
 | Pruebas | `tests/test_ronda8.py` |

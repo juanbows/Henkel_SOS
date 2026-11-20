@@ -4,7 +4,8 @@ Mide el *share of shelf* de Henkel en góndolas de adhesivos y selladores de
 ferreterías en Colombia. A partir de una foto, el sistema hace cuatro cosas:
 1. detecta cada producto;
 2. lee de qué marca es (Afix, Henkel, Sika, Topex, Otros o «No identificado»);
-3. descarta lo que no es producto, como carteles, precios y estantes;
+3. descarta lo que no es producto, como carteles, precios y estantes, y deja una
+   sola caja por producto;
 4. devuelve el porcentaje de cada marca.
 
 Trabaja a nivel de marca, no de SKU.
@@ -15,9 +16,10 @@ Trabaja a nivel de marca, no de SKU.
 |---|---|
 | Detector activo | `round8_e30`: YOLO11s, en `runs/detect/runs/detection/round8_e30/weights/best.pt` |
 | Clasificador activo | `brand_r8_v2`: ConvNeXt-tiny con la clase «No producto», en `runs/recognition/brand_r8_v2/` |
-| Error del share por marca | **1,78 puntos** por foto en el test ciego (antes 8,35) |
-| Error del share de Henkel | **2,01 puntos** (antes 9,22) |
-| Acierto de marca por producto | 86,6 % (antes 64,2 %) |
+| Error del share por marca | **1,80 puntos** por foto en el test ciego (antes 8,58) |
+| Error del share de Henkel | **2,55 puntos** (antes 14,05) |
+| Acierto de marca por producto | 89,3 % (antes 64,4 %) |
+| Productos encontrados | 93,1 % (antes 76,5 %) |
 
 Los números salen de un **test ciego** de 8 fotos que nunca se usaron para entrenar
 ni para elegir umbrales. Cómo se llegó, qué mide cada cifra y sus límites:
@@ -40,10 +42,11 @@ Para una sola foto sin levantar nada:
 
 ```bash
 python -m facings.pipeline.shelf_share --photo runs/reports/GONDOLA_CALLE80.jpg
+python scripts/render_demo.py --local --photo <foto.jpg> --output <resultado.jpg>   # la imagen con los recuadros
 ```
 
-Hace lo mismo que la API (2560 px con TTA, conf 0,25, filtro «No producto» en 0,3),
-pero no guarda nada en Supabase.
+Hace lo mismo que la API (2560 px con TTA, conf 0,25, filtro «No producto» en 0,3 y
+limpieza de duplicados), pero no guarda nada en Supabase.
 
 Pruebas: `python -m pytest`.
 
@@ -76,6 +79,8 @@ docs/             documentación; docs/historico/ guarda los documentos de etapa
 | Documento | Para qué |
 |---|---|
 | [docs/ronda8.md](docs/ronda8.md) | cómo se construyó el sistema actual, con todas las cifras y cómo reproducirlo |
+| [docs/bitacora-ronda8.md](docs/bitacora-ronda8.md) | qué pasó, en orden, del 6 al 20 de noviembre: decisiones, errores y correcciones |
+| [docs/presentacion.md](docs/presentacion.md) | las fotos para la presentación, cómo se eligieron y qué destapó la búsqueda |
 | [docs/continuar-en-otra-maquina.md](docs/continuar-en-otra-maquina.md) | qué está en el repo y qué no, y cómo seguir desde un clon limpio |
 | [docs/demo-calle80.md](docs/demo-calle80.md) | correr la demostración de la calle 80 |
 | [docs/despliegue-api-gratis.md](docs/despliegue-api-gratis.md), [deploy/oracle/README.md](deploy/oracle/README.md) | publicar la API |

@@ -16,6 +16,7 @@ máquina nueva igual que la original.
 | Etiquetas de la ronda 8 y test ciego | `data/interim/crops/r8_*.csv`, `data/interim/crops/r8_api/`, `data/interim/blind_test/*.csv` y `*.parquet` | sí |
 | Recortes revisados de rondas anteriores | `data/interim/crops/{pending,validated,rejected,nuevos_crops}/` | sí |
 | Reportes (índice de fotos, splits, normalización, test ciego) | `runs/reports/*.csv`, `runs/reports/blind_*.json` | sí |
+| Fotos para la presentación y cómo se eligieron | `runs/reports/presentacion/`, [presentacion.md](presentacion.md) | sí |
 | **Zips de WhatsApp (2.329 fotos más)** | `data/raw/exportes_whatsapp/` | **no**: 11 GB |
 | **Fotos normalizadas** (`photo_000001` a `photo_002586`) | `data/interim/normalized_photos/` | **no**: 8 GB; se copian o se regeneran |
 | **Datasets de entrenamiento** | `data/processed/` | **no**: se regeneran |
@@ -128,12 +129,12 @@ mismo `sha256`.
 mkdir -p data/interim/blind_test/photos
 for id in $(tail -n +2 data/interim/blind_test/blind_photos.csv | cut -d, -f1); do
   ln -sf "$PWD/data/interim/normalized_photos/$id.jpg" data/interim/blind_test/photos/; done
-python -m facings.pipeline.evaluate_blind_test --classifier runs/recognition/brand_r8_v2 \
-  --labels data/interim/blind_test/labels_round8_2560.csv --no-keep-rules
+python -m facings.pipeline.evaluate_blind_products \
+  --detector-labels data/interim/blind_test/labels_round8_2560.csv
 ```
 
-Tiene que dar un error de share de **1,78 puntos**. Si da otra cosa, algo de la
-cadena cambió.
+Tiene que dar un error de share de **1,80 puntos** y 1.441 productos encontrados. Si
+da otra cosa, algo de la cadena cambió.
 
 ## Entrenar
 
@@ -184,12 +185,13 @@ medirlo antes de elegir la máquina.
 
 ## Dónde está parado el proyecto
 
-**Hecho.** El sistema activo baja el error del share de 8,35 a 1,78 puntos en el test
-ciego. Lo que movió la aguja, en orden:
+**Hecho.** El sistema activo baja el error del share de 8,58 a 1,80 puntos en el test
+ciego, contando productos físicos. Lo que movió la aguja, en orden:
 1. una medida honesta (el test ciego);
 2. la receta del clasificador: afinar la última etapa y no recortar los tubos;
 3. reemplazar las reglas geométricas por una clase «No producto»;
-4. un detector entrenado con 1.923 fotos limpiadas caja por caja.
+4. un detector entrenado con 1.923 fotos limpiadas caja por caja, más la limpieza de
+   duplicados que ese detector necesita.
 
 **Qué sigue**, de más barato a más caro:
 1. **Terminar el clasificador v3.** Ya tiene el dataset. Duplica los ejemplos de

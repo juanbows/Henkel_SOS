@@ -1,0 +1,24 @@
+{
+ "detector_labels": "data/interim/blind_test/labels_round8_2560.csv",
+ "classifier": "runs/recognition/brand_r8_v2",
+ "keep_rules": false,
+ "dedup": true,
+ "physical_products": 1547,
+ "boxes_kept": 1558,
+ "products_found": 1441,
+ "duplicates": 73,
+ "not_products": 44,
+ "recall_pct": 93.1,
+ "boxes_that_are_a_new_product_pct": 92.5,
+ "brand_accuracy_pct": 89.3,
+ "share_mae_points": 1.8,
+ "share_mae_ci95": [
+  1.53,
+  2.08
+ ],
+ "henkel_share_mae_points": 2.55,
+ "henkel_share_mae_ci95": [
+  1.52,
+  3.86
+ ]
+}

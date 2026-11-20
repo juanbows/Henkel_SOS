@@ -91,7 +91,7 @@ curl -X POST http://localhost:7860/api/captures \
 ```
 
 Verificado así en septiembre, con los modelos de entonces: 158 caras, idéntico
-a la GPU. Con los modelos actuales tiene que dar lo de `demo-calle80.md` (314
+a la GPU. Con los modelos actuales tiene que dar lo de `demo-calle80.md` (148
 caras); en CPU no está medido todavía.
 
 ## Para la presentación, seguí usando local

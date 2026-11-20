@@ -4,10 +4,11 @@ Archivo a subir : runs/reports/GONDOLA_CALLE80.jpg
 Imagen entregada: runs/reports/demo_calle80_final.jpg
                   (generada desde la respuesta de la API, mismo camino que la app)
 
-Resultado (sistema activo desde el 2026-11-20): 314 caras
-  Topex 34.4% (108) | Henkel 26.4% (83) | Afix 24.8% (78)
-  Sika 6.7% (21) | No identificado 6.1% (19) | Otros 1.6% (5)
-  330 cajas del detector; el filtro "No producto" saca 16.
+Resultado (sistema activo desde el 2026-11-20): 148 caras
+  Topex 29.1% (43) | Henkel 26.3% (39) | Afix 21.6% (32)
+  Sika 12.2% (18) | No identificado 8.1% (12) | Otros 2.7% (4)
+  330 cajas del detector; el filtro "No producto" saca 16 y la limpieza de
+  duplicados 166 (tapas y mitades de tubos ya contados).
 
 MODELOS ACTIVOS
 ---------------
@@ -18,6 +19,9 @@ Clasificador: brand_r8_v2 (runs/recognition/brand_r8_v2/), 7 clases:
 Filtro      : se descarta toda caja con P(No producto) >= 0.3. Reemplaza las dos
               reglas geometricas de antes (ancho >= 1.4 y confianza < 0.65 en
               cajas chicas), que con este clasificador quedan apagadas.
+Duplicados  : queda una caja por producto: se descarta la que tiene IoU >= 0.5
+              con una caja mas confiable, y la que tiene el 80% de su area
+              dentro de otra (salvo que esa otra abarque varios productos).
 
 COMO USARLO EL DIA DE LA PRESENTACION
 --------------------------------------
@@ -30,10 +34,10 @@ En GPU tarda unos 2 segundos con el modelo caliente. Se puede subir las veces qu
 haga falta: la API reutiliza la fila de la fotografia en vez de rechazar la
 segunda subida.
 
-Para regenerar la imagen entregada (con la API levantada; guarda una captura en
-Supabase):
-  python scripts/render_demo.py --photo runs/reports/GONDOLA_CALLE80.jpg \
+Para regenerar la imagen entregada, sin servidor y sin guardar nada en Supabase:
+  python scripts/render_demo.py --local --photo runs/reports/GONDOLA_CALLE80.jpg \
     --store "Calle 80" --output runs/reports/demo_calle80_final.jpg
+(sin --local usa la API levantada en localhost:8000 y guarda la captura).
 
 IMPORTANTE
 ----------

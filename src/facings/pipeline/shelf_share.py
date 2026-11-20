@@ -19,7 +19,7 @@ import torch
 
 from facings.detection import model_registry
 from facings.detection.inference_service import decode_upload, load_detector, run_inference
-from facings.recognition.classify_brand import aggregate_share, classify_detections, drop_not_products, load_model, rules_for_classes, transform_for_checkpoint
+from facings.recognition.classify_brand import aggregate_share, classify_detections, drop_duplicates, drop_not_products, load_model, rules_for_classes, transform_for_checkpoint
 
 DEFAULT_BRAND_CHECKPOINT = Path("runs/recognition/brand_r8_v2")
 
@@ -52,6 +52,7 @@ def main() -> None:
     print(f"Detector: {len(detections)} caja(s) en {args.photo.name}")
 
     brand_results = drop_not_products(detection, classify_detections(brand_model, classes, transform, image, detections, device))
+    brand_results = drop_duplicates(detection, brand_results)
     detections = detection["detections"]
     share = aggregate_share(brand_results, args.min_brand_confidence)
 

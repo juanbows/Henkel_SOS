@@ -41,7 +41,7 @@ Modal, RunPod, o un servidor propio — que es un trabajo aparte.
 Verificado de punta a punta contra el despliegue real en septiembre, con los
 modelos de entonces: subiendo `runs/reports/GONDOLA_CALLE80.jpg` devolvía 158
 caras, idéntico a la API local. Con los modelos actuales debe devolver lo que
-documenta `demo-calle80.md` (314 caras).
+documenta `demo-calle80.md` (148 caras).
 
 Pero hay un paso extra que en local no existe. Chrome bloquea que una página
 pública HTTPS hable con `localhost` hasta que el usuario lo autoriza: aparece un

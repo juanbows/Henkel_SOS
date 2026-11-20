@@ -141,3 +141,6 @@ data/interim/blind_test/unlabeled_*.csv
 !runs/reports/blind_*.json
 # Respaldos automáticos de scripts/r8_ingest_zip.sh: útiles en la máquina, no en el repo.
 runs/reports/*.before_*.csv
+# Fotos para la presentación y la evidencia de cómo se eligieron (docs/presentacion.md).
+!runs/reports/presentacion/
+!runs/reports/presentacion/**

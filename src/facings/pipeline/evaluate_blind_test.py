@@ -1,5 +1,10 @@
 """Grade the whole pipeline on photographs no model has seen, against blind labels.
 
+Per box: every kept box is scored against its own label. That compares classifiers on
+the same boxes well, and it cannot see duplicates -- a box on the cap of a tube already
+counted carries the tube's label and scores as a hit. To compare detectors, or to quote
+what the system gets right, use evaluate_blind_products.py, which counts physical products.
+
 The numbers this project has been quoting all have a problem. mAP is scored against
 the model's own pseudo-labels. The 85.6% brand accuracy is scored against a validation
 set holding mislabelled crops and photographs that sit next to training shots of the

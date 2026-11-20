@@ -94,24 +94,26 @@ segunda subida.
 |---|---|
 | Cajas del detector | 330 |
 | Descartadas por «No producto» | 16 |
-| **Caras** | **314** |
-| Topex | 34,4 % (108) |
-| Henkel | 26,4 % (83) |
-| Afix | 24,8 % (78) |
-| Sika | 6,7 % (21) |
-| No identificado | 6,1 % (19) |
-| Otros | 1,6 % (5) |
+| Descartadas por duplicadas | 166 |
+| **Caras** | **148** |
+| Topex | 29,1 % (43) |
+| Henkel | 26,3 % (39) |
+| Afix | 21,6 % (32) |
+| Sika | 12,2 % (18) |
+| No identificado | 8,1 % (12) |
+| Otros | 2,7 % (4) |
 | Imagen de referencia | `runs/reports/demo_calle80_final.jpg` |
 
 Si en otra máquina sale otra cosa, algo de la cadena cambió. Una diferencia de una
 caja puede ser cuDNN, que elige algoritmos según el estado del proceso. Por eso
 conviene no poner el número exacto en una diapositiva.
 
-**Por qué ahora salen 314 caras y antes 158.** El detector nuevo encuentra muchos más
-productos reales. En el test ciego encuentra el 94 % de los productos que encontró
-cualquiera de los dos detectores, contra el 72 % del anterior, y con más precisión.
-Lo que suma son productos tapados, de lado o lejanos. Muchos de ellos van a «No
-identificado», y está bien que así sea: abstenerse es el fallo conservador.
+**Por qué 148 y no 314.** El detector nuevo pone una caja sobre el tubo entero y otras
+sobre su tapa o su mitad. Sin limpieza esta foto daba 314 «caras», y más de la mitad
+eran duplicados. La API los elimina desde el 2026-11-20 (`docs/ronda8.md`, sección 5).
+El sistema de septiembre daba 158 caras, también con duplicados. Lo que cambió de
+verdad es la marca: en el test ciego acierta en el 89 % de los productos, contra el
+64 % de antes.
 
 ## Probar con las otras fotografías
 
@@ -120,8 +122,8 @@ cual. `runs/reports/alternativas/` tiene la salida de cada una y una tabla con e
 reparto de marcas, para saber qué esperar antes de elegir una delante de gente.
 
 Van **sin encuadre**, así que cuentan más caras y tienen más «No identificado» que
-el entregable. `photo_000313` sale con 456 caras y 9,6 % sin identificar, contra 314
-caras y 6,1 % de la versión recortada. La segunda mejor es `photo_000311`.
+el entregable. `photo_000313` sale con 233 caras y 10,7 % sin identificar, contra 148
+caras y 8,1 % de la versión recortada. La segunda mejor es `photo_000311`.
 
 ## Parámetros exactos
 
@@ -131,6 +133,8 @@ En `runs/reports/demo_calle80_parametros.txt`. Resumen:
   identificado, No producto).
 - **Filtro:** se descarta toda caja con P(No producto) ≥ 0,3. Las dos reglas
   geométricas de antes quedan apagadas.
+- **Duplicados:** queda una caja por producto: fuera las que se solapan con IoU ≥ 0,5
+  con una más confiable y las que caen al menos en un 80 % dentro de otra.
 
 ## Si algo falla
 
@@ -159,11 +163,11 @@ las cajas anchas (cenefas, fichas de bandeja) y las chicas de baja confianza
 es un cartel, el filtro conserva el 97 % de los productos y el share mejora.
 
 **Los números que se pueden defender** salen del test ciego de 8 fotos que nunca se
-usaron para entrenar:
-- error del share por marca de **1,8 puntos** por foto;
-- error del share de Henkel de **2,0 puntos**;
-- marca correcta en el **87 %** de los productos;
-- precisión del **91 %** cuando el sistema nombra una marca.
+usaron para entrenar, contando productos físicos:
+- error del share por marca de **1,8 puntos** por foto (antes 8,6);
+- error del share de Henkel de **2,6 puntos** (antes 14,1);
+- marca correcta en el **89 %** de los productos (antes 64 %);
+- **93 %** de los productos encontrados (antes 77 %).
 
 El 85,6 % de acierto que se citaba antes salía de un val con etiquetas erróneas: en
 limpio era 64 %.

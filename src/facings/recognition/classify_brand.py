@@ -17,6 +17,7 @@ import argparse
 import json
 from pathlib import Path
 
+import numpy as np
 import timm
 import torch
 from PIL import Image, ImageOps
@@ -29,6 +30,12 @@ NOT_PRODUCT = "No producto"
 # precision. With this filter inference_service's geometric drop rules only cost products,
 # so callers should turn them off for a checkpoint that has the class. See rules_for_classes.
 NOT_PRODUCT_THRESHOLD = 0.3
+# Two boxes on one physical product: the round 8 detector puts a box on the whole tube and
+# others on its cap or its upper half, which NMS keeps because their IoU is low. On the blind
+# test, 833 of its 2,342 kept boxes were such duplicates. Standard thresholds, not tuned on
+# the blind test: IoU >= 0.5, or >= 80% of a box inside another. See duplicate_free.
+DUPLICATE_IOU = 0.5
+DUPLICATE_INSIDE = 0.8
 
 # The classifier now predicts the reporting classes directly (Henkel / Afix /
 # Sika / Otros -- see build_brand_dataset.py --level report), so the producer
@@ -152,22 +159,14 @@ def rules_for_classes(classes: list[str]) -> dict:
     return {"drop_aspect": 0.0, "drop_conf": 0.0} if NOT_PRODUCT in classes else {}
 
 
-def drop_not_products(inference: dict, brand_results: list[dict], threshold: float = NOT_PRODUCT_THRESHOLD) -> list[dict]:
-    """Take the boxes the classifier calls "No producto" out of an inference, in place.
-
-    Signage, price strips and shelf parts used to be counted as facings of whatever brand
-    is printed on them. A checkpoint without that class has no such probability and passes
-    through untouched. Ids stay correlative because consumers use them as list indices.
-    Returns the brand results for the surviving boxes, same order.
-    """
-    keep = [i for i, r in enumerate(brand_results)
-            if r.get("probabilities", {}).get(NOT_PRODUCT, 0.0) < threshold and r["brand"] != NOT_PRODUCT]
+def _keep_detections(inference: dict, brand_results: list[dict], keep: list[int], counter: str) -> list[dict]:
+    """Keep only the boxes in `keep`, in place, and leave the inference consistent."""
     if len(keep) == len(brand_results):
         return brand_results
-
     params = inference["run_metadata"]["inference_params"]
-    params["filtered_not_product"] = len(brand_results) - len(keep)
+    params[counter] = params.get(counter, 0) + len(brand_results) - len(keep)
     detections = [inference["detections"][i] for i in keep]
+    # Ids stay correlative because consumers use them as list indices.
     for new_id, detection in enumerate(detections):
         detection["id"] = new_id
     inference["detections"] = detections
@@ -179,6 +178,77 @@ def drop_not_products(inference: dict, brand_results: list[dict], threshold: flo
         "mean": round(sum(confidences) / len(confidences), 4) if confidences else None,
     }
     return [brand_results[i] for i in keep]
+
+
+def drop_not_products(inference: dict, brand_results: list[dict], threshold: float = NOT_PRODUCT_THRESHOLD) -> list[dict]:
+    """Take the boxes the classifier calls "No producto" out of an inference, in place.
+
+    Signage, price strips and shelf parts used to be counted as facings of whatever brand
+    is printed on them. A checkpoint without that class has no such probability and passes
+    through untouched. Returns the brand results for the surviving boxes, same order.
+    """
+    keep = [i for i, r in enumerate(brand_results)
+            if r.get("probabilities", {}).get(NOT_PRODUCT, 0.0) < threshold and r["brand"] != NOT_PRODUCT]
+    return _keep_detections(inference, brand_results, keep, "filtered_not_product")
+
+
+def duplicate_free(boxes_xyxy: np.ndarray, confidences: np.ndarray,
+                   iou: float = DUPLICATE_IOU, inside: float = DUPLICATE_INSIDE) -> list[int]:
+    """Indices of the boxes to keep: one box per physical product.
+
+    Two passes:
+    1. Overlap. Most confident first, a box goes if it has IoU >= `iou` with a kept one.
+    2. Nesting. A box with at least `inside` of its area within another is a part of it
+       (cap, label, half a tube) and goes, whatever the confidences say: the detector is
+       often surer of a cap than of the tube, and keeping the cap draws a box on a label.
+       The exception is a box holding two or more full-height boxes side by side: that
+       box spans several products, so it is the one that goes and its contents stay.
+    """
+    if len(boxes_xyxy) == 0:
+        return []
+    kept: list[int] = []
+    for i in np.argsort(-confidences, kind="stable"):
+        if kept:
+            other = boxes_xyxy[kept]
+            box = boxes_xyxy[i]
+            w = np.clip(np.minimum(box[2], other[:, 2]) - np.maximum(box[0], other[:, 0]), 0, None)
+            h = np.clip(np.minimum(box[3], other[:, 3]) - np.maximum(box[1], other[:, 1]), 0, None)
+            inter = w * h
+            area = max((box[2] - box[0]) * (box[3] - box[1]), 1e-12)
+            area_other = (other[:, 2] - other[:, 0]) * (other[:, 3] - other[:, 1])
+            if (inter / np.clip(area + area_other - inter, 1e-12, None) >= iou).any():
+                continue
+        kept.append(int(i))
+
+    b = boxes_xyxy[kept]
+    w = np.clip(np.minimum(b[:, None, 2], b[None, :, 2]) - np.maximum(b[:, None, 0], b[None, :, 0]), 0, None)
+    h = np.clip(np.minimum(b[:, None, 3], b[None, :, 3]) - np.maximum(b[:, None, 1], b[None, :, 1]), 0, None)
+    area = np.clip((b[:, 2] - b[:, 0]) * (b[:, 3] - b[:, 1]), 1e-12, None)
+    nested = (w * h) / area[:, None] >= inside          # nested[a, c]: a lies within c
+    np.fill_diagonal(nested, False)
+    height = b[:, 3] - b[:, 1]
+    full_height = height[:, None] >= 0.6 * height[None, :]
+    spans_several = (nested & full_height).sum(axis=0) >= 2
+    part_of_one = (nested & ~spans_several[None, :]).any(axis=1)
+    drop = spans_several | part_of_one
+    return sorted(int(kept[k]) for k in np.flatnonzero(~drop))
+
+
+def drop_duplicates(inference: dict, brand_results: list[dict],
+                    iou: float = DUPLICATE_IOU, inside: float = DUPLICATE_INSIDE) -> list[dict]:
+    """Leave one box per physical product, in place. Run it after drop_not_products.
+
+    After, not before: a "No producto" box on a cap can outscore the tube it sits on, and
+    deduplicating first would keep the cap, then filter it, and lose the product.
+    """
+    detections = inference["detections"]
+    if len(detections) < 2:
+        return brand_results
+    boxes = np.array([[cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2]
+                      for cx, cy, w, h in (d["bbox_normalized_cxcywh"] for d in detections)])
+    confidences = np.array([d["confidence"] for d in detections])
+    return _keep_detections(inference, brand_results, duplicate_free(boxes, confidences, iou, inside),
+                            "filtered_duplicates")
 
 
 def aggregate_share(

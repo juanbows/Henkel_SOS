@@ -12,6 +12,7 @@ import io
 import zipfile
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 from PIL import Image
@@ -23,7 +24,9 @@ from facings.recognition.classify_brand import (
     NOT_PRODUCT,
     PadToSquare,
     crop_box,
+    drop_duplicates,
     drop_not_products,
+    duplicate_free,
     rules_for_classes,
 )
 
@@ -154,3 +157,40 @@ def test_labels_from_structured_output_and_plain_text() -> None:
 def test_box_key_is_stable() -> None:
     row = pd.Series({"image_id": "photo_000001", "x1": 0.1, "y1": 0.2, "x2": 0.30000001, "y2": 0.4})
     assert box_key(row) == "photo_000001_0.10000_0.20000_0.30000_0.40000"
+
+
+def _inference_with_boxes(boxes: list[tuple[float, float, float, float, float]]) -> dict:
+    """boxes: (x1, y1, x2, y2, confidence), normalized."""
+    detections = [{"id": i, "confidence": c, "bbox_normalized_cxcywh": [(x1 + x2) / 2, (y1 + y2) / 2, x2 - x1, y2 - y1]}
+                  for i, (x1, y1, x2, y2, c) in enumerate(boxes)]
+    return {"detections": detections, "results": {"total_products_detected": len(boxes)},
+            "run_metadata": {"inference_params": {}}}
+
+
+def test_drop_duplicates_keeps_one_box_per_product() -> None:
+    inference = _inference_with_boxes([
+        (0.10, 0.10, 0.20, 0.50, 0.90),  # a whole tube
+        (0.10, 0.10, 0.20, 0.20, 0.95),  # its cap: more confident, but a part of the tube
+        (0.11, 0.30, 0.19, 0.50, 0.80),  # its lower half
+        (0.30, 0.10, 0.40, 0.50, 0.85),  # the next tube on the shelf
+    ])
+    results = [{"brand": b} for b in ("Henkel", "Henkel", "Henkel", "Sika")]
+    kept = drop_duplicates(inference, results)
+    # Cap and half go even though the cap is the surest box; the neighbour is untouched.
+    assert [r["brand"] for r in kept] == ["Henkel", "Sika"]
+    assert inference["run_metadata"]["inference_params"]["filtered_duplicates"] == 2
+    assert [d["id"] for d in inference["detections"]] == [0, 1]
+
+
+def test_a_box_spanning_two_products_gives_way_to_them() -> None:
+    boxes = np.array([
+        [0.10, 0.10, 0.40, 0.50],  # one box over two tubes
+        [0.10, 0.10, 0.24, 0.50],  # left tube, full height
+        [0.26, 0.10, 0.40, 0.50],  # right tube, full height
+    ])
+    assert duplicate_free(boxes, np.array([0.9, 0.8, 0.8])) == [1, 2]
+
+
+def test_duplicate_free_drops_heavy_overlap() -> None:
+    boxes = np.array([[0.0, 0.0, 1.0, 1.0], [0.05, 0.0, 1.0, 1.0], [2.0, 2.0, 3.0, 3.0]])
+    assert duplicate_free(boxes, np.array([0.9, 0.8, 0.7])) == [0, 2]

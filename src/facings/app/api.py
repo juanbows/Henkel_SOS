@@ -37,6 +37,7 @@ from facings.detection.inference_service import decode_upload, load_detector, ru
 from facings.recognition.classify_brand import (
     aggregate_share,
     classify_detections,
+    drop_duplicates,
     drop_not_products,
     load_model,
     rules_for_classes,
@@ -138,6 +139,7 @@ def create_capture(
         image, inference["detections"], app.state.brand_device,
     )
     brand_results = drop_not_products(inference, brand_results)
+    brand_results = drop_duplicates(inference, brand_results)
     for det, brand in zip(inference["detections"], brand_results):
         det["brand"] = brand["brand"]
         det["brand_confidence"] = brand["confidence"]
