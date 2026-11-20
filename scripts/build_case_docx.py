@@ -25,7 +25,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt
 
-OUT = Path("Caso_Buenas_Practicas_Henkel_SOS.docx")
+OUT = Path("docs/entregables/Caso_Buenas_Practicas_Henkel_SOS.docx")
 FONT = "Times New Roman"
 
 

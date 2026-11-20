@@ -1,4 +1,4 @@
-"""Create SKU recognition crops from detection boxes.
+"""Cut crops out of detection boxes, for labelling.
 
 Two modes:
   from_predictions: run the trained detector over a folder of real photos and
@@ -11,12 +11,10 @@ Either way, these crops are UNLABELED with respect to SKU -- our detector
 class "producto", not which SKU. So output goes to data/interim/crops/pending/
 (deliberately not the docs' {train,val,test} shape, since splitting only
 makes sense after a human has assigned SKU labels) with a manifest for
-review, not straight into data/interim/crops/validated/<sku_id>/ the way
-build_gallery.py expects -- that folder is for crops a human has actually
-confirmed. To help that review go faster, --suggest runs classify_crop.py's
-same FAISS gallery lookup against the fresh crops and records a suggested
-sku_id + score in the manifest, so a human is correcting guesses instead of
-labeling from a blank slate.
+review, not straight into a labelled folder: that is for crops someone has
+actually looked at. The suggested_* manifest columns are kept empty so the
+manifest keeps the schema the crops already in the repo were written with
+(they were filled by a FAISS gallery lookup that was removed on 2026-11-20).
 """
 
 from __future__ import annotations
@@ -45,11 +43,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--augment", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--output", type=Path, default=Path("data/interim/crops/pending"))
     parser.add_argument("--manifest", type=Path, default=None, help="Defaults to <output>/manifest.csv")
-    parser.add_argument(
-        "--suggest", action=argparse.BooleanOptionalAction, default=True,
-        help="Run the FAISS gallery lookup on fresh crops and record a suggested SKU in the manifest.",
-    )
-    parser.add_argument("--gallery-index", type=Path, default=Path("data/processed/gallery/faiss.index"))
     return parser.parse_args()
 
 
@@ -118,47 +111,6 @@ def crop_from_annotations(args: argparse.Namespace) -> list[dict]:
     return rows
 
 
-def add_suggestions(rows: list[dict], output: Path, gallery_index: Path) -> None:
-    from facings.recognition.classify_crop import (
-        classify_batch, iter_crop_images, load_gallery_lookup, load_index_meta,
-        resolve_runtime_config,
-    )
-    from facings.recognition.embedding_backbone import build_transform, embed_image_paths, load_backbone, resolve_device, validate_image_size
-
-    if not gallery_index.exists():
-        print(f"WARNING: no gallery index at {gallery_index} -- skipping suggestions.")
-        for row in rows:
-            row["suggested_sku_id"], row["suggested_score"], row["suggested_status"] = "", "", "no_index"
-        return
-
-    import faiss
-
-    device = resolve_device("auto")
-    meta = load_index_meta(gallery_index)
-    cfg = resolve_runtime_config(argparse.Namespace(backbone=None, weights=None, image_size=None), meta)
-    gallery_lookup = load_gallery_lookup(gallery_index, None)
-    index = faiss.read_index(str(gallery_index))
-
-    model = load_backbone(cfg["backbone"], cfg["weights"], device)
-    validate_image_size(model, cfg["image_size"])
-    transform = build_transform(model, cfg["image_size"])
-
-    crop_paths = [Path(row["crop_path"]) for row in rows]
-    embeddings, ok_indices = embed_image_paths(model, transform, crop_paths, device, 32)
-    classified = classify_batch(index, gallery_lookup, embeddings, 0.60, 0.40)
-
-    ok_set = set(ok_indices)
-    classified_by_index = dict(zip(ok_indices, classified))
-    for i, row in enumerate(rows):
-        result = classified_by_index.get(i)
-        if result is None:
-            row["suggested_sku_id"], row["suggested_score"], row["suggested_status"] = "", "", "unreadable"
-        else:
-            row["suggested_sku_id"] = result["sku_top1"] or ""
-            row["suggested_score"] = result["score_top1"] if result["score_top1"] is not None else ""
-            row["suggested_status"] = result["status"]
-
-
 def main() -> None:
     args = parse_args()
     manifest_path = args.manifest or (args.output / "manifest.csv")
@@ -173,9 +125,6 @@ def main() -> None:
         row.setdefault("suggested_score", "")
         row.setdefault("suggested_status", "")
 
-    if args.suggest and rows:
-        add_suggestions(rows, args.output, args.gallery_index)
-
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     with manifest_path.open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=MANIFEST_COLUMNS)
@@ -185,9 +134,8 @@ def main() -> None:
     print(f"\n{len(rows)} crop(s) -> {args.output}")
     print(f"Manifest -> {manifest_path}")
     print(
-        "These are UNLABELED pending crops. Review manifest.csv (suggested_sku_id is a FAISS guess, "
-        "not ground truth), then move confirmed ones into data/interim/crops/validated/<sku_id>/ "
-        "for build_gallery.py / train_embeddings.py to use."
+        "These are UNLABELED pending crops: label them (facings.data.label_with_claude, "
+        "or the review app) before training on them."
     )
 
 
