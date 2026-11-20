@@ -1,14 +1,15 @@
 """FastAPI backend for the Henkel SOS v1 mobile capture flow.
 
 POST /api/captures: receive a photo, run the trained detector (with TTA)
-plus the bootstrap brand classifier, persist the capture (+ share-of-shelf)
+plus the brand classifier, persist the capture (+ share-of-shelf)
 to Supabase, return the count + boxes + brand share for the frontend to
 draw. GET /api/captures: list past captures for the history screen.
 
 Scope: single-class "producto" detection + brand-level classification
-(Sika/Sista/Afix/Topex/Pattex/Soudal/Pega Stic) via a bootstrap fine-tune,
-NOT exact SKU. See runs/recognition/convnext_tiny_sku_embeddings/history.json
-for real accuracy numbers -- this is a first pass, not a polished model.
+(Afix/Henkel/Sika/Topex/Otros/No identificado, plus "No producto" to drop
+boxes that are not a product), NOT exact SKU. Honest numbers come from the
+blind test in data/interim/blind_test (8 photographs after 2026-10-20), not
+from a validation split: runs/reports/blind_det_round8_2560_v2.json.
 """
 
 from __future__ import annotations
@@ -33,7 +34,14 @@ from facings.data.upload_photos_to_supabase import (
 from facings.db.supabase_client import get_supabase_client
 from facings.detection import model_registry
 from facings.detection.inference_service import decode_upload, load_detector, run_inference
-from facings.recognition.classify_brand import aggregate_share, build_transform, classify_detections, load_model
+from facings.recognition.classify_brand import (
+    aggregate_share,
+    classify_detections,
+    drop_not_products,
+    load_model,
+    rules_for_classes,
+    transform_for_checkpoint,
+)
 
 # El front vive en dos sitios: `npm run dev` en la maquina de la demo, y el
 # despliegue de Vercel. El de Vercel tiene que figurar aca o el navegador corta
@@ -44,7 +52,7 @@ CORS_ORIGINS = [
     "http://localhost:3000",
     "https://henkel-sos.vercel.app",
 ] + [o.strip() for o in os.environ.get("CORS_EXTRA_ORIGINS", "").split(",") if o.strip()]
-BRAND_CHECKPOINT_DIR = Path("runs/recognition/convnext_tiny_sku_embeddings")
+BRAND_CHECKPOINT_DIR = Path("runs/recognition/brand_r8_v2")
 BRAND_MIN_CONFIDENCE = 0.0  # report the top-1 guess as-is; the frontend shows confidence per box
 
 # Formats browsers can't render in a plain <img src="blob:..."> tag (Chrome/Firefox/Edge have
@@ -66,7 +74,7 @@ async def lifespan(app: FastAPI):
 
     app.state.brand_device = "cuda" if torch.cuda.is_available() else "cpu"
     app.state.brand_model, app.state.brand_classes = load_model(BRAND_CHECKPOINT_DIR, app.state.brand_device)
-    app.state.brand_transform = build_transform()
+    app.state.brand_transform = transform_for_checkpoint(BRAND_CHECKPOINT_DIR)
     yield
 
 
@@ -113,6 +121,7 @@ def create_capture(
                      # verified +23% detections (115->141 on a real capture) for +0.11s, real gain not noise
         weights_path=app.state.model_weights_path,
         model_round=app.state.model_round,
+        **rules_for_classes(app.state.brand_classes),
     )
 
     # El detector a imgsz 2560 con TTA deja reservados varios GB en la caché de
@@ -128,6 +137,7 @@ def create_capture(
         app.state.brand_model, app.state.brand_classes, app.state.brand_transform,
         image, inference["detections"], app.state.brand_device,
     )
+    brand_results = drop_not_products(inference, brand_results)
     for det, brand in zip(inference["detections"], brand_results):
         det["brand"] = brand["brand"]
         det["brand_confidence"] = brand["confidence"]

@@ -49,6 +49,10 @@ wandb/
 !data/raw/metadata/photos.csv
 !data/raw/metadata/annotation_policy.md
 !data/raw/metadata/urls-imagenes-skus.csv
+# Fotos de campo de los lotes 1 a 3 y de la calle 80 (319). Las 2.329 de los zips de
+# WhatsApp no entran: son 7 GB; ver docs/continuar-en-otra-maquina.md.
+!data/raw/campo/
+!data/raw/campo/**
 !data/interim/
 !data/interim/crops/
 !data/interim/crops/pending/
@@ -80,9 +84,18 @@ wandb/
 !runs/recognition/convnext_tiny_sku_embeddings/history.json
 !runs/recognition/convnext_tiny_sku_embeddings/confusion_matrix.csv
 !runs/recognition/convnext_tiny_sku_embeddings/model_meta.json
-# best.pt here is head-only (~32KB, not a full checkpoint) -- see train_embeddings.py's
-# save logic. Deliberate override of the *.pt rule for this one small, real file.
+# best.pt here is head-only (~32KB, not a full checkpoint). It is the classifier the
+# API served until 2026-11-20, kept as the rollback path.
 !runs/recognition/convnext_tiny_sku_embeddings/best.pt
+
+# Active classifier since 2026-11-20 (docs/ronda8.md). best.pt holds only what was
+# trained (stages.3 + head, fp16, ~30MB); model_meta.json says so and is required.
+!runs/recognition/brand_r8_v2/
+!runs/recognition/brand_r8_v2/best.pt
+!runs/recognition/brand_r8_v2/classes.json
+!runs/recognition/brand_r8_v2/model_meta.json
+!runs/recognition/brand_r8_v2/history.json
+!runs/recognition/brand_r8_v2/best_metrics.json
 !runs/reports/
 !runs/reports/**/*.csv
 !runs/**/.gitkeep
@@ -104,11 +117,27 @@ wandb/
 # recien clonada no puede reproducir la presentacion.
 !runs/reports/GONDOLA_CALLE80.jpg
 !runs/reports/demo_calle80_final.jpg
-!runs/reports/demo_725.jpg
 !runs/reports/demo_calle80_parametros.txt
 !runs/reports/alternativas/
 !runs/reports/alternativas/**
-!runs/recognition/convnext_725_alternativo/
-!runs/recognition/convnext_725_alternativo/best.pt
-!runs/recognition/convnext_725_alternativo/classes.json
-!runs/recognition/convnext_725_alternativo/model_meta.json
+
+# Ronda 8 (docs/ronda8.md). Lo que costó etiquetar y lo que mide al modelo va al repo;
+# las hojas de contacto, las colas de selección y los logs se regeneran.
+!data/interim/blind_test/
+!data/interim/blind_test/*.csv
+!data/interim/blind_test/*.parquet
+data/interim/blind_test/unlabeled_*.csv
+!data/interim/crops/r8_labels.csv
+!data/interim/crops/r8_mined.csv
+!data/interim/crops/r8_mined_verified.csv
+!data/interim/crops/r8_mined_verify_truth.csv
+!data/interim/crops/r8_relabel.csv
+!data/interim/crops/r8_dev_boxes.csv
+!data/interim/crops/r8_dev_labels.csv
+!data/interim/crops/r8_api_alta.csv
+!data/interim/crops/r8_api/
+!data/interim/crops/r8_api/labels.csv
+!data/interim/crops/r8_api/dev_check.csv
+!runs/reports/blind_*.json
+# Respaldos automáticos de scripts/r8_ingest_zip.sh: útiles en la máquina, no en el repo.
+runs/reports/*.before_*.csv

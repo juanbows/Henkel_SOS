@@ -1,0 +1,18 @@
+# Clasificador de marcas de la ronda 8. Ver facings/recognition/train_brand_classifier.py.
+backbone: convnext_tiny
+image_size: 288
+unfreeze_prefixes: [stages.3]
+batch_size: 24
+epochs: 16
+head_lr: 0.001
+backbone_lr: 0.00005
+weight_decay: 0.05
+label_smoothing: 0.1
+drop_path: 0.1
+balance_power: 0.5
+workers: 4
+train_dir: data/processed/recognition_r8/train
+val_dir: data/processed/recognition_r8/val
+project: runs/recognition
+dev_dir: data/processed/recognition_r8/dev
+name: brand_r8_v2

@@ -6,17 +6,25 @@ well a model agrees with its teacher, and the teacher scores well on itself by
 construction. That is how round 3 appeared to jump to 0.918 while making the same
 mistakes.
 
-The crop review is the one label source no model produced: a human looked at each
-crop and said product or not-a-product. This measures the two things that matter
+The crop review is the one label source no model produced: someone looked at each
+crop and said product or not-a-product. That someone was Claude, not a person
+(docs/ronda8.md, section 3). This measures the two things that matter
 against it -- how many verified false positives a checkpoint still fires on, and
 how many verified products it still finds -- at the operating point the app
 actually uses (imgsz 2560, conf 0.25, TTA), not at the training resolution.
 
-Reference numbers on the 3142 reviewed boxes (180 photos), imgsz 2560:
+Reference numbers on the 3142 reviewed boxes (180 photos), imgsz 2560, measured
+before inference_service had its drop rules:
 
     round3         161/180 FP (89.4%)   2909 productos (98.2%)
-    round5_clean   144/180 FP (80.0%)   2931 productos (99.0%)   <- activo
+    round5_clean   144/180 FP (80.0%)   2931 productos (99.0%)
     round6_sept    148/180 FP (82.2%)   2928 productos (98.9%)   <- rechazado
+
+With the rules, round5_clean fires on 94/180 (52.2%) and keeps 2794 (94.3%). Since
+2026-11-20 the active system is round8_e30 with brand_r8_v2's "No producto" filter
+instead of the rules, graded on the blind test (facings.pipeline.evaluate_blind_test):
+round8 trained on many of these same 180 photographs, with their verified negatives
+taken out of its labels, so this measure would flatter it.
 """
 
 from __future__ import annotations

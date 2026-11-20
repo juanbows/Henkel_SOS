@@ -1,0 +1,32 @@
+{
+ "boxes_kept": 1534,
+ "precision_pct": 96.1,
+ "pool_products_kept_pct": 97.2,
+ "not_products_kept": 60,
+ "not_products_total": 245,
+ "brand_accuracy_pct": 89.3,
+ "brand_accuracy_readable_pct": 91.6,
+ "brand_call_precision_pct": 93.7,
+ "abstention_rate_pct": 14.7,
+ "share_mae_points": 2.27,
+ "share_mae_ci95": [
+  1.94,
+  2.6
+ ],
+ "henkel_share_mae_points": 2.26,
+ "henkel_share_mae_ci95": [
+  1.04,
+  3.75
+ ],
+ "per_brand_mae": {
+  "Henkel": 2.26,
+  "Afix": 1.32,
+  "Sika": 1.07,
+  "Topex": 1.14,
+  "Otros": 2.15,
+  "No identificado": 5.7
+ },
+ "classifier": "runs/recognition/brand_r8_v2",
+ "photos": 8,
+ "boxes_labeled": 1762
+}

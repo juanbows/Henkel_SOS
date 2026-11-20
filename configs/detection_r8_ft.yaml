@@ -1,0 +1,24 @@
+# Ronda 8, afinado corto: parte del best.pt de la epoca 30 y hace solo el tramo final que
+# la corrida de 60 epocas dejo pendiente: tasa baja que decae a casi cero y sin mosaico.
+# Las epocas 21 a 31 subian ~0,0015 de mAP50-95 cada una; esto busca el empujon del
+# final sin pagar las 29 epocas restantes. batch 3 para no desbordar los 8 GB de la
+# tarjeta: con 4 llegaba a 9,5 GB y cada epoca pasaba de 3 a 19 minutos.
+model: runs/detect/runs/detection/round8/weights/best.pt
+data: configs/data_r8.yaml
+imgsz: 1280
+epochs: 10
+batch: 3
+patience: 10
+device: 0
+workers: 2
+project: runs/detection
+name: round8_ft
+amp: true
+cache: false
+optimizer: AdamW
+lr0: 0.0005
+lrf: 0.01
+cos_lr: true
+warmup_epochs: 0
+close_mosaic: 10
+plots: false

@@ -32,17 +32,14 @@ ARCHIVOS = [
     (Path("deploy/huggingface/requirements.txt"), "deploy/huggingface/requirements.txt"),
     (Path("runs/detection/active_model.json"), "runs/detection/active_model.json"),
     (
-        Path("runs/detect/runs/detection/round5_clean/weights/best.pt"),
-        "runs/detect/runs/detection/round5_clean/weights/best.pt",
+        Path("runs/detect/runs/detection/round8_e30/weights/best.pt"),
+        "runs/detect/runs/detection/round8_e30/weights/best.pt",
     ),
-    (
-        Path("runs/recognition/convnext_tiny_sku_embeddings/best.pt"),
-        "runs/recognition/convnext_tiny_sku_embeddings/best.pt",
-    ),
-    (
-        Path("runs/recognition/convnext_tiny_sku_embeddings/classes.json"),
-        "runs/recognition/convnext_tiny_sku_embeddings/classes.json",
-    ),
+] + [
+    # model_meta.json dice qué capas trae el best.pt y cómo preprocesar: sin él la
+    # API cargaría el checkpoint parcial como si fuera solo la cabeza.
+    (Path("runs/recognition/brand_r8_v2") / nombre, f"runs/recognition/brand_r8_v2/{nombre}")
+    for nombre in ("best.pt", "classes.json", "model_meta.json")
 ]
 
 # Sin estas la API levanta pero devuelve 502 al guardar la captura. Viajan como
@@ -95,13 +92,13 @@ def main() -> None:
         print(f"  subido  {remoto}  ({local.stat().st_size / 2**20:.1f} MB)")
 
     url = f"https://{usuario.lower()}-{space_id.split('/')[1]}.hf.space"
-    print(f"\nListo. El Space esta construyendo (unos 10 min la primera vez).")
+    print("\nListo. El Space esta construyendo (unos 10 min la primera vez).")
     print(f"  Progreso: https://huggingface.co/spaces/{space_id}")
     print(f"  API:      {url}")
-    print(f"\nCuando /health responda, apuntar el frontend:")
-    print(f"  cd web && vercel env rm NEXT_PUBLIC_API_BASE_URL production --yes")
+    print("\nCuando /health responda, apuntar el frontend:")
+    print("  cd web && vercel env rm NEXT_PUBLIC_API_BASE_URL production --yes")
     print(f"  printf '{url}' | vercel env add NEXT_PUBLIC_API_BASE_URL production")
-    print(f"  vercel deploy --prod")
+    print("  vercel deploy --prod")
 
 
 if __name__ == "__main__":

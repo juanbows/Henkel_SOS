@@ -1,9 +1,14 @@
-"""Classify crops by brand using the fine-tuned model from train_embeddings.py.
+"""Classify crops by brand with a fine-tuned ConvNeXt, and drop boxes that are not products.
 
-Direct N-way classification (not FAISS/nearest-neighbor like classify_crop.py,
-which does exact-SKU embedding search against the gallery). This is the
-brand-level path: faster, and doesn't depend on gallery reference-image
-quality the way the SKU path does.
+Brand level, not SKU: Afix, Henkel, Sika, Topex, Otros, No identificado. Checkpoints
+from train_brand_classifier.py also have a "No producto" class; for those,
+drop_not_products() removes every box whose P(No producto) reaches the threshold,
+which replaced inference_service's two geometric drop rules (see rules_for_classes).
+
+Two checkpoint formats load here, told apart by model_meta.json:
+- partial (train_brand_classifier.py, brand_r8_v2 on): stages.3 + head at fp16;
+- head-only (the old train_embeddings.py, convnext_tiny_sku_embeddings): the head alone.
+In both, the rest of the backbone is stock timm weights, downloaded the first time.
 """
 
 from __future__ import annotations
@@ -14,11 +19,16 @@ from pathlib import Path
 
 import timm
 import torch
-from PIL import Image
+from PIL import Image, ImageOps
 from torchvision import transforms
 
-DEFAULT_CHECKPOINT_DIR = Path("runs/recognition/convnext_tiny_sku_embeddings")
+DEFAULT_CHECKPOINT_DIR = Path("runs/recognition/brand_r8_v2")
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+NOT_PRODUCT = "No producto"
+# Chosen on the dev set, never on the blind test: 0.3 keeps 95.3% of real products at 96.8%
+# precision. With this filter inference_service's geometric drop rules only cost products,
+# so callers should turn them off for a checkpoint that has the class. See rules_for_classes.
+NOT_PRODUCT_THRESHOLD = 0.3
 
 # The classifier now predicts the reporting classes directly (Henkel / Afix /
 # Sika / Otros -- see build_brand_dataset.py --level report), so the producer
@@ -35,18 +45,29 @@ BRAND_TO_PRODUCER = {
 }
 
 
+def read_meta(checkpoint_dir: Path) -> dict:
+    meta_path = checkpoint_dir / "model_meta.json"
+    return json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {"backbone": "convnext_tiny", "head_only_checkpoint": True}
+
+
 def load_model(checkpoint_dir: Path, device: str) -> tuple[torch.nn.Module, list[str]]:
     classes = json.loads((checkpoint_dir / "classes.json").read_text(encoding="utf-8"))
-    meta_path = checkpoint_dir / "model_meta.json"
-    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {"backbone": "convnext_tiny", "head_only_checkpoint": True}
+    meta = read_meta(checkpoint_dir)
 
     # head_only_checkpoint: best.pt only has the trained classification head (a few KB) --
-    # the backbone is unmodified stock pretrained weights, loaded fresh via timm. See
-    # train_embeddings.py's save logic for why (avoids a 107MB checkpoint for ~7K trained params).
-    pretrained_backbone = meta["head_only_checkpoint"]
+    # the backbone is unmodified stock pretrained weights, loaded fresh via timm (saving the
+    # whole model would have been a 107MB checkpoint for ~7K trained params).
+    # trained_prefixes: same idea when the last stages were fine-tuned too. Only those travel,
+    # stored at half precision, and the rest of the backbone still comes from timm.
+    partial = meta.get("trained_prefixes")
+    pretrained_backbone = meta["head_only_checkpoint"] or bool(partial)
     model = timm.create_model(meta["backbone"], pretrained=pretrained_backbone, num_classes=len(classes))
     state_dict = torch.load(checkpoint_dir / "best.pt", map_location=device)
-    if meta["head_only_checkpoint"]:
+    if partial:
+        missing = model.load_state_dict({k: v.float() for k, v in state_dict.items()}, strict=False)
+        if missing.unexpected_keys:
+            raise ValueError(f"checkpoint keys the model does not have: {missing.unexpected_keys[:3]}")
+    elif meta["head_only_checkpoint"]:
         model.head.load_state_dict(state_dict)
     else:
         model.load_state_dict(state_dict)
@@ -55,21 +76,44 @@ def load_model(checkpoint_dir: Path, device: str) -> tuple[torch.nn.Module, list
     return model, classes
 
 
-def build_transform(image_size: int = 224) -> transforms.Compose:
+class PadToSquare:
+    """Letterbox instead of cropping. A tube 2.25 times taller than wide loses about 60% of
+    its height to a center crop, and some of what falls off is where the brand is printed."""
+
+    FILL = (124, 116, 104)  # ImageNet mean, what the padding looks like to the normalized input.
+
+    def __init__(self, size: int) -> None:
+        self.size = size
+
+    def __call__(self, image: Image.Image) -> Image.Image:
+        return ImageOps.pad(image, (self.size, self.size), color=self.FILL)
+
+
+def build_transform(image_size: int = 224, preprocess: str = "center") -> transforms.Compose:
+    resize = [PadToSquare(image_size)] if preprocess == "pad" else [
+        transforms.Resize(int(image_size * 1.14)), transforms.CenterCrop(image_size)]
     return transforms.Compose([
-        transforms.Resize(int(image_size * 1.14)),
-        transforms.CenterCrop(image_size),
+        *resize,
         transforms.ToTensor(),
         transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
     ])
 
 
+def transform_for_checkpoint(checkpoint_dir: Path) -> transforms.Compose:
+    """The preprocessing a checkpoint was trained with travels in its metadata."""
+    meta = read_meta(checkpoint_dir)
+    return build_transform(meta.get("image_size", 224), meta.get("preprocess", "center"))
+
+
 def crop_box(image: Image.Image, cx: float, cy: float, w: float, h: float) -> Image.Image:
     W, H = image.size
-    x1 = max(0, int((cx - w / 2) * W))
-    y1 = max(0, int((cy - h / 2) * H))
-    x2 = min(W, int((cx + w / 2) * W))
-    y2 = min(H, int((cy + h / 2) * H))
+    # At least one pixel: the detector does emit zero-width boxes on the photograph's edge
+    # (11 at conf >= 0.25 across 2439 photographs), and an empty crop crashes the transform,
+    # which turned that whole upload into a 500.
+    x1 = min(W - 1, max(0, int((cx - w / 2) * W)))
+    y1 = min(H - 1, max(0, int((cy - h / 2) * H)))
+    x2 = max(x1 + 1, min(W, int((cx + w / 2) * W)))
+    y2 = max(y1 + 1, min(H, int((cy + h / 2) * H)))
     return image.crop((x1, y1, x2, y2))
 
 
@@ -82,8 +126,9 @@ def classify_images(model, classes: list[str], transform, images: list[Image.Ima
         logits = model(tensors)
         probs = torch.softmax(logits, dim=1)
         top_probs, top_idx = probs.max(dim=1)
-        for p, idx in zip(top_probs.tolist(), top_idx.tolist()):
-            results.append({"brand": classes[idx], "confidence": round(p, 4)})
+        for p, idx, row in zip(top_probs.tolist(), top_idx.tolist(), probs.tolist()):
+            results.append({"brand": classes[idx], "confidence": round(p, 4),
+                            "probabilities": {c: round(v, 4) for c, v in zip(classes, row)}})
     return results
 
 
@@ -100,6 +145,40 @@ def classify_detections(
         return []
     crops = [crop_box(image, *det["bbox_normalized_cxcywh"]) for det in detections]
     return classify_images(model, classes, transform, crops, device)
+
+
+def rules_for_classes(classes: list[str]) -> dict:
+    """run_inference's drop rules are a stand-in for a classifier that can reject boxes."""
+    return {"drop_aspect": 0.0, "drop_conf": 0.0} if NOT_PRODUCT in classes else {}
+
+
+def drop_not_products(inference: dict, brand_results: list[dict], threshold: float = NOT_PRODUCT_THRESHOLD) -> list[dict]:
+    """Take the boxes the classifier calls "No producto" out of an inference, in place.
+
+    Signage, price strips and shelf parts used to be counted as facings of whatever brand
+    is printed on them. A checkpoint without that class has no such probability and passes
+    through untouched. Ids stay correlative because consumers use them as list indices.
+    Returns the brand results for the surviving boxes, same order.
+    """
+    keep = [i for i, r in enumerate(brand_results)
+            if r.get("probabilities", {}).get(NOT_PRODUCT, 0.0) < threshold and r["brand"] != NOT_PRODUCT]
+    if len(keep) == len(brand_results):
+        return brand_results
+
+    params = inference["run_metadata"]["inference_params"]
+    params["filtered_not_product"] = len(brand_results) - len(keep)
+    detections = [inference["detections"][i] for i in keep]
+    for new_id, detection in enumerate(detections):
+        detection["id"] = new_id
+    inference["detections"] = detections
+    confidences = [d["confidence"] for d in detections]
+    inference["results"]["total_products_detected"] = len(detections)
+    inference["results"]["confidence_stats"] = {
+        "min": round(min(confidences), 4) if confidences else None,
+        "max": round(max(confidences), 4) if confidences else None,
+        "mean": round(sum(confidences) / len(confidences), 4) if confidences else None,
+    }
+    return [brand_results[i] for i in keep]
 
 
 def aggregate_share(

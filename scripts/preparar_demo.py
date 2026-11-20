@@ -1,7 +1,7 @@
 """Deja la máquina lista para la demo y verifica que de verdad lo esté.
 
-Existe por una razón concreta: el `best.pt` del clasificador pesa 27 KB porque
-guarda solo la cabeza entrenada. El backbone ConvNeXt no está en el repositorio
+Existe por una razón concreta: el `best.pt` del clasificador pesa ~30 MB porque
+guarda solo lo entrenado (la última etapa y la cabeza). El resto del backbone ConvNeXt no está en el repositorio
 -- son pesos estándar de timm -- y se descarga de HuggingFace la primera vez que
 se carga el modelo. En una máquina recién clonada eso significa que **el primer
 arranque de la API necesita internet**, y en la sala de un evento eso puede no
@@ -15,12 +15,11 @@ demostración necesita esté presente y sea utilizable.
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 
-CHECKPOINT = Path("runs/recognition/convnext_tiny_sku_embeddings")
-DETECTOR = Path("runs/detect/runs/detection/round5_clean/weights/best.pt")
+CHECKPOINT = Path("runs/recognition/brand_r8_v2")
+DETECTOR = Path("runs/detect/runs/detection/round8_e30/weights/best.pt")
 FOTO = Path("runs/reports/GONDOLA_CALLE80.jpg")
 ESPERADA = Path("runs/reports/demo_calle80_final.jpg")
 

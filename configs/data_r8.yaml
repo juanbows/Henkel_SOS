@@ -1,0 +1,6 @@
+path: data/processed/detection_yolo_r8
+train: images/train
+val: images/val
+test: images/test
+names:
+  0: producto

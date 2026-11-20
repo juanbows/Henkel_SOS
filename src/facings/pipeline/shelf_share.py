@@ -4,11 +4,9 @@ CLI wrapper around facings.recognition.classify_brand's classify_detections /
 aggregate_share -- the same functions src/facings/app/api.py uses to serve
 this live in the web app. Kept here for offline/one-off use.
 
-Chains the "producto" detector (single-class presence detection, already
-trained and deployed) with the brand classifier from train_embeddings.py
-(bootstrap fine-tune, ~76% val accuracy -- see
-runs/recognition/convnext_tiny_sku_embeddings/history.json for the real
-numbers, this is not a polished production model yet).
+Chains the active "producto" detector (runs/detection/active_model.json) with
+the brand classifier and its "No producto" filter. Honest accuracy lives in the
+blind test, not here: see docs/ronda8.md.
 """
 
 from __future__ import annotations
@@ -21,15 +19,16 @@ import torch
 
 from facings.detection import model_registry
 from facings.detection.inference_service import decode_upload, load_detector, run_inference
-from facings.recognition.classify_brand import aggregate_share, build_transform, classify_detections, load_model
+from facings.recognition.classify_brand import aggregate_share, classify_detections, drop_not_products, load_model, rules_for_classes, transform_for_checkpoint
 
-DEFAULT_BRAND_CHECKPOINT = Path("runs/recognition/convnext_tiny_sku_embeddings")
+DEFAULT_BRAND_CHECKPOINT = Path("runs/recognition/brand_r8_v2")
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--photo", type=Path, required=True)
-    parser.add_argument("--detector-conf", type=float, default=0.4)
+    parser.add_argument("--detector-conf", type=float, default=0.25, help="The API's threshold.")
+    parser.add_argument("--imgsz", type=int, default=2560, help="The API's inference size; the blind test was graded at it.")
     parser.add_argument("--brand-checkpoint", type=Path, default=DEFAULT_BRAND_CHECKPOINT)
     parser.add_argument("--min-brand-confidence", type=float, default=0.0, help="Below this, count as 'sin_clasificar' instead of forcing a brand guess.")
     parser.add_argument("--output", type=Path, default=Path("runs/inference/shelf_share_report.json"))
@@ -44,20 +43,24 @@ def main() -> None:
     detector_weights = model_registry.get_active_weights("detector")
     detector = load_detector(detector_weights)
     image = decode_upload(args.photo.read_bytes())
-    detection = run_inference(detector, image, conf=args.detector_conf, weights_path=detector_weights)
-    detections = detection["detections"]
-    print(f"Detector: {len(detections)} producto(s) detectado(s) en {args.photo.name}")
-
     brand_model, classes = load_model(args.brand_checkpoint, device)
-    transform = build_transform()
-    brand_results = classify_detections(brand_model, classes, transform, image, detections, device)
+    transform = transform_for_checkpoint(args.brand_checkpoint)
+    # Same call as the API: a classifier with "No producto" switches the geometric rules off.
+    detection = run_inference(detector, image, imgsz=args.imgsz, conf=args.detector_conf,
+                              weights_path=detector_weights, **rules_for_classes(classes))
+    detections = detection["detections"]
+    print(f"Detector: {len(detections)} caja(s) en {args.photo.name}")
+
+    brand_results = drop_not_products(detection, classify_detections(brand_model, classes, transform, image, detections, device))
+    detections = detection["detections"]
     share = aggregate_share(brand_results, args.min_brand_confidence)
 
     report = {
         "photo": str(args.photo),
         "total_products_detected": len(detections),
         **share,
-        "note": "Clasificador de marca bootstrap (ver runs/recognition/convnext_tiny_sku_embeddings/history.json). No es SKU exacto.",
+        "classifier": str(args.brand_checkpoint),
+        "note": "Marca, no SKU exacto. Precisión medida en el test ciego: docs/ronda8.md.",
     }
 
     args.output.parent.mkdir(parents=True, exist_ok=True)

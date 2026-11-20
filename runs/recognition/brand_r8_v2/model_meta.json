@@ -1,0 +1,9 @@
+{
+  "backbone": "convnext_tiny",
+  "head_only_checkpoint": false,
+  "trained_prefixes": [
+    "stages.3"
+  ],
+  "image_size": 288,
+  "preprocess": "pad"
+}

@@ -1,0 +1,18 @@
+# Ronda 8: 2.439 fotos en vez de 313, y las pseudo-etiquetas limpiadas caja por caja
+# por el clasificador (ver facings/data/build_detection_dataset_r8.py), no solo en las
+# 420 que alguien revisó. El test temporal queda fuera del entrenamiento.
+model: yolo11s.pt
+data: configs/data_r8.yaml
+imgsz: 1280
+epochs: 60
+batch: 4
+patience: 15
+device: 0
+workers: 2
+project: runs/detection
+name: round8
+amp: true
+cache: false
+cos_lr: true
+close_mosaic: 10
+plots: false  # el grafico de etiquetas con 321k cajas se comia la memoria
