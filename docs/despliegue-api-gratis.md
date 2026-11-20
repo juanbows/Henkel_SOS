@@ -90,8 +90,9 @@ curl -X POST http://localhost:7860/api/captures \
   -F "store_name=Prueba" -F "photo=@runs/reports/GONDOLA_CALLE80.jpg"
 ```
 
-Verificado así: devuelve 158 caras y Afix 25,3 %, Topex 22,8 %, Henkel 22,8 %,
-Sika 13,9 %, No identificado 8,9 %, Otros 6,3 %. Idéntico a la GPU.
+Verificado así en septiembre, con los modelos de entonces: 158 caras, idéntico
+a la GPU. Con los modelos actuales tiene que dar lo de `demo-calle80.md` (314
+caras); en CPU no está medido todavía.
 
 ## Para la presentación, seguí usando local
 

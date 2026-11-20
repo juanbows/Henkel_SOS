@@ -1,30 +1,26 @@
 # Continuar el proyecto en otra máquina
 
-Estado al 2026-09-16. Todo lo que sigue está en el repo remoto; no hace falta
-copiar nada a mano entre máquinas.
+Estado al 2026-11-20. Qué está en el repositorio, qué no está y cómo dejar una
+máquina nueva igual que la original.
 
 ## Qué está en el repo y qué no
 
-| | Dónde | Nota |
+| | Dónde | En git |
 |---|---|---|
-| Fotos crudas de campo | `fotos train/`, `nuevos crops/`, `nuevasfotos/` | 306 fotos en total |
-| Crops revisados a mano | `data/interim/crops/pending/`, `nuevos_crops/` | ~19 000 archivos |
-| Veredictos humanos | `data/interim/crops/claude_labels*.csv` | 3142 con veredicto product / no-product |
-| Cajas de esos crops | `data/interim/crops/reviewed_boxes.csv` | coordenadas exactas, ver abajo |
-| Detector activo | `runs/detect/runs/detection/round5_clean/weights/best.pt` | 19 MB, es el que sirve la API |
-| Puntero de modelo | `runs/detection/active_model.json` | apunta al peso de arriba |
-| Clasificador de marcas | `runs/recognition/convnext_tiny_sku_embeddings/` | `best.pt` es solo la cabeza (~32 KB) |
-| Clasificador alternativo | `runs/recognition/convnext_725_alternativo/` | el de 72,5 %; ver `docs/demo-calle80.md` |
-| Entregable de la demo | `runs/reports/GONDOLA_CALLE80.jpg` y `demo_calle80_final.jpg` | la fotografía que se sube y lo que devuelve |
-| **Fotos normalizadas** | *no está* | se regenera, ver paso 3 |
-| **Dataset YOLO** | *no está* | se regenera, ver paso 4 |
-| **Pesos de rondas rechazadas** | *no está* | round6_sept perdió; `docs/evaluacion-ronda6.md` dice por qué |
-| Imagen Docker de la API | `deploy/huggingface/` | Dockerfile CPU + requirements minimo; se construye, no viaja |
-| Script de despliegue | `scripts/desplegar_api_hf.py` | publica la API en un Space; necesita `HF_TOKEN` en `.env` |
-
-Los secretos nunca se suben: `.env`, `web/.env.local` y `review-app/.env.local`
-están en `.gitignore`. En la máquina nueva se copian desde los `.example`
-correspondientes y se completan a mano.
+| Código, configuraciones, pruebas | `src/`, `configs/`, `tests/`, `scripts/` | sí |
+| Detector activo | `runs/detect/runs/detection/round8_e30/weights/best.pt` (19 MB) | sí |
+| Puntero al detector activo | `runs/detection/active_model.json` | sí |
+| Clasificador activo | `runs/recognition/brand_r8_v2/` (`best.pt` de 30 MB + `model_meta.json`) | sí |
+| Modelos anteriores, para volver atrás | `round5_clean` y `convnext_tiny_sku_embeddings` | sí |
+| Fotos de campo de los lotes 1-3 y de la calle 80 (319) | `data/raw/campo/` | sí |
+| Etiquetas de la ronda 8 y test ciego | `data/interim/crops/r8_*.csv`, `data/interim/crops/r8_api/`, `data/interim/blind_test/*.csv` y `*.parquet` | sí |
+| Recortes revisados de rondas anteriores | `data/interim/crops/{pending,validated,rejected,nuevos_crops}/` | sí |
+| Reportes (índice de fotos, splits, normalización, test ciego) | `runs/reports/*.csv`, `runs/reports/blind_*.json` | sí |
+| **Zips de WhatsApp (2.329 fotos más)** | `data/raw/exportes_whatsapp/` | **no**: 11 GB |
+| **Fotos normalizadas** (`photo_000001` a `photo_002586`) | `data/interim/normalized_photos/` | **no**: 8 GB; se copian o se regeneran |
+| **Datasets de entrenamiento** | `data/processed/` | **no**: se regeneran |
+| **Detecciones de todas las fotos** | `runs/reports/detections_round5_clean.parquet` | **no**: se regenera |
+| Secretos | `.env`, `web/.env.local`, `review-app/.env.local` | **nunca** |
 
 ## Puesta en marcha
 
@@ -32,145 +28,174 @@ correspondientes y se completan a mano.
 git clone https://github.com/juanbows/Henkel_SOS.git
 cd Henkel_SOS
 
-# 1. entorno de Python (necesita GPU NVIDIA para entrenar; inferencia anda en CPU, lenta)
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 python scripts/check_gpu.py
 
-# 2. secretos
-cp .env.example .env            # completar con las credenciales de Supabase
+cp .env.example .env                     # credenciales de Supabase, copiadas a mano
 cp web/.env.local.example web/.env.local
 
-# 3. regenerar las fotos normalizadas (306, ~2 min). Una corrida por carpeta de
-#    origen, en este orden: la numeración photo_NNNNNN depende de él, y los
-#    reviewed_boxes/claude_labels referencian esos nombres. El dedup por sha256
-#    (_hash_manifest.csv) hace que repetir una corrida sea inofensivo.
-python -m facings.data.normalize_photos --input "fotos train" \
-  --report runs/reports/normalize_photos_summary.csv
-python -m facings.data.normalize_photos --input "nuevos crops" \
-  --report runs/reports/normalize_photos_summary_batch3.csv
-python -m facings.data.normalize_photos --input nuevasfotos \
-  --report runs/reports/normalize_sept.csv
-
-# 4. regenerar el dataset de entrenamiento (solo si vas a entrenar, ~10 min de GPU)
-scripts/train_round.sh round7 configs/detection_round6.yaml   # ver "Entrenar" abajo
+python scripts/preparar_demo.py          # baja el backbone de timm (~110 MB) y verifica
+python -m pytest
 ```
 
-Para levantar la app en local:
+Con eso ya corren la API y la aplicación, porque los modelos activos viajan en el
+repositorio:
 
 ```bash
 python -m uvicorn facings.app.api:app --host 0.0.0.0 --port 8000   # API
 cd web && npm install && npm run dev                              # front en :3000
 ```
 
-`--host 0.0.0.0` no es opcional: atado solo al loopback, un navegador que corre
-fuera de ese entorno (Windows sobre WSL) no llega a la API y la pantalla de
-análisis se queda esperando.
+`--host 0.0.0.0` no es opcional. Atado solo al loopback, un navegador que corre fuera
+de ese entorno (Windows sobre WSL) no llega a la API y la pantalla de análisis se
+queda esperando.
 
-La API tarda entre 4 y 14 s por foto según si el modelo ya está caliente.
+En GPU, la API tarda unos 2 segundos por foto con el modelo caliente. En CPU tarda
+bastante más, y no está medido con los modelos actuales.
 
-## Verificar que quedó bien
+## Para entrenar o evaluar: las fotos
 
-```bash
-python -m facings.detection.evaluate_against_review \
-  --weights runs/detect/runs/detection/round5_clean/weights/best.pt \
-  --limit-photos 10
-```
+Entrenar y casi toda la evaluación trabajan sobre `data/interim/normalized_photos/`,
+con nombres `photo_NNNNNN`. Todas las etiquetas del proyecto apuntan a esos nombres,
+así que la numeración tiene que quedar idéntica.
 
-Sobre las 180 fotos completas, round5_clean tiene que dar **144/180 falsos
-positivos (80.0%)** y **2931/2962 productos (99.0%)**. Si da otra cosa, algo de
-la cadena cambió.
-
-`reviewed_boxes.csv` se puede reconstruir en cualquier momento con
-`python -m facings.data.locate_reviewed_crops` (~2 min, sin GPU): ubica cada crop
-revisado dentro de su foto por template matching. Está versionado solo para
-ahorrar ese paso.
-
-## Entrenar una ronda nueva
+**Lo más seguro: copiar la carpeta** desde la máquina original (8 GB) y verificar
+con los reportes de normalización:
 
 ```bash
-scripts/train_round.sh round7 configs/detection_round7.yaml
-python -m facings.detection.evaluate_against_review \
-  --weights runs/detect/runs/detection/round5_clean/weights/best.pt \
-             runs/detect/runs/detection/round7/weights/best.pt
+rsync -a --info=progress2 original:"/home/PROYECTO facings/data/interim/normalized_photos/" data/interim/normalized_photos/
+ls data/interim/normalized_photos | grep -c '^photo_'   # 2586
 ```
 
-Promover **solo** si gana en las dos medidas: mAP50-95 (+0.01 mínimo, vía
-`facings.detection.model_registry`) y la evaluación humana de arriba. Si se
-promueve, hay que subir el peso nuevo a mano porque `runs/**` está ignorado:
+**Si no hay acceso a la máquina original: regenerarla.** La numeración depende del
+orden de las corridas, y este es el orden en que se hicieron. Nada se renumera dos
+veces: el sha256 de cada foto ya copiada queda en `_hash_manifest.csv`.
 
 ```bash
-git add -f runs/detect/runs/detection/round7/weights/best.pt runs/detection/active_model.json
+N=facings.data.normalize_photos
+python -m $N --input data/raw/campo/lote1_fotos_train  --report runs/reports/normalize_photos_summary.csv        # 000001-000207
+python -m $N --input data/raw/campo/lote2_nuevos_crops --report runs/reports/normalize_photos_summary_batch3.csv # 000208-000270
+python -m $N --input data/raw/campo/lote3_nuevasfotos  --report runs/reports/normalize_sept.csv                 # 000271-000306
+python -m $N --input data/raw/campo/calle80            --report runs/reports/normalize_calle80.csv              # 000307-000313
 ```
 
-## Despliegue (estado al 2026-09-16)
+Las fotos de WhatsApp (`photo_000314` a `photo_002586`) necesitan los zips en
+`data/raw/exportes_whatsapp/`. El índice y la selección ya están en el repositorio,
+así que no hace falta volver a decidir qué foto entra: solo extraer, enlazar las
+aceptadas y normalizarlas.
+
+```bash
+python -m facings.data.extract_photo_export \
+  --zip "data/raw/exportes_whatsapp/WhatsApp Chat - Registro Fotografico 👊🏻.zip" \
+  --zip "data/raw/exportes_whatsapp/FOTOS DESDE EL 8 OCTUBRE.zip" \
+  --output data/raw/registro_fotografico --report /tmp/extract.csv
+python -m facings.data.extract_photo_export \
+  --zip "data/raw/exportes_whatsapp/fotos 6nov en adelante.zip" \
+  --output data/raw/registro_fotografico_6nov --report /tmp/extract_6nov.csv
+```
+
+Después hay que enlazar las aceptadas en el mismo orden en que se normalizaron.
+`runs/reports/normalize_registro.csv` tiene, por cada `photo_NNNNNN`, el nombre de su
+foto de origen:
+
+```python
+import os, pandas as pd
+from pathlib import Path
+m = pd.read_csv("runs/reports/normalize_registro.csv")
+for row in m.itertuples():
+    src = Path(row.source_path)                       # data/raw/registro_aceptadas[_6nov]/<nombre>
+    raw = Path("data/raw/registro_fotografico" + ("_6nov" if "_6nov" in src.parent.name else "")) / src.name
+    src.parent.mkdir(parents=True, exist_ok=True)
+    if not src.exists():
+        os.symlink(raw.resolve(), src)
+```
+
+Y se normaliza:
+
+```bash
+python -m facings.data.normalize_photos --input data/raw/registro_aceptadas      --report /tmp/n1.csv
+python -m facings.data.normalize_photos --input data/raw/registro_aceptadas_6nov --report /tmp/n2.csv
+```
+
+Para comprobar que quedó igual, compara `/tmp/n1.csv` y `/tmp/n2.csv` contra
+`runs/reports/normalize_registro.csv`: mismo `source_path`, mismo `normalized_name` y
+mismo `sha256`.
+
+**El test ciego** necesita además sus 8 fotos enlazadas:
+
+```bash
+mkdir -p data/interim/blind_test/photos
+for id in $(tail -n +2 data/interim/blind_test/blind_photos.csv | cut -d, -f1); do
+  ln -sf "$PWD/data/interim/normalized_photos/$id.jpg" data/interim/blind_test/photos/; done
+python -m facings.pipeline.evaluate_blind_test --classifier runs/recognition/brand_r8_v2 \
+  --labels data/interim/blind_test/labels_round8_2560.csv --no-keep-rules
+```
+
+Tiene que dar un error de share de **1,78 puntos**. Si da otra cosa, algo de la
+cadena cambió.
+
+## Entrenar
+
+Todo está en [ronda8.md](ronda8.md): la receta de cada modelo, los dos pasos que
+quedaron listos (clasificador v3 y afinado del detector) y cómo compararlos. La
+regla es una sola: **se promueve solo lo que le gana al sistema activo en el test
+ciego.**
+
+Si se promueve un detector, el peso nuevo hay que agregarlo a mano, porque `runs/**`
+está ignorado:
+
+```bash
+git add -f runs/detect/runs/detection/<ronda>/weights/best.pt runs/detection/active_model.json
+```
+
+Si se promueve un clasificador, hay que tocar varios lugares:
+1. `BRAND_CHECKPOINT_DIR` en `src/facings/app/api.py`;
+2. `DEFAULT_BRAND_CHECKPOINT` en `src/facings/pipeline/shelf_share.py`;
+3. `scripts/preparar_demo.py`;
+4. `deploy/huggingface/Dockerfile` y `scripts/desplegar_api_hf.py`;
+5. las reglas de `.gitignore`.
+
+Hay que quitarle el optimizador al peso antes de versionarlo (de 76 a 19 MB, mismas
+detecciones):
+
+```bash
+python -c "from ultralytics.utils.torch_utils import strip_optimizer; strip_optimizer('<ruta>/best.pt')"
+```
+
+## Despliegue
 
 | Qué | Dónde | Estado |
 |---|---|---|
-| Frontend principal | <https://henkel-sos.vercel.app> | desplegado y funcionando |
-| App de revisión de recortes | <https://henkel-sos-review.vercel.app> | desplegada, autónoma (habla directo con Supabase) |
-| API de inferencia | Oracle Cloud Always Free | **preparada, pendiente de que exista la VM** |
+| Aplicación web | <https://henkel-sos.vercel.app> | desplegada; llama a la API local |
+| App de revisión de recortes | <https://henkel-sos-review.vercel.app> | desplegada, habla directo con Supabase |
+| API de inferencia | Oracle Cloud Always Free (`deploy/oracle/`) o un Space de Hugging Face (`deploy/huggingface/`) | preparada, sin desplegar |
 
-**Lo que hay que saber antes de tocar nada:** la API **no puede** correr en
-Vercel. Sus funciones topan en 250 MB descomprimidos y solo torch pesa 1,2 GB.
-No es configurable, es un límite de la plataforma.
+**La API no puede correr en Vercel.** Sus funciones topan en 250 MB descomprimidos y
+solo torch pesa 1,2 GB. Las dos alternativas usan el mismo Dockerfile, que ya copia
+los modelos activos:
+- **Hugging Face Spaces con Docker** pide plan PRO.
+- **Oracle Always Free** es gratis, pero la VM se crea a mano en la consola. El resto
+  lo hace `deploy/oracle/setup_vm.sh`.
 
-El dato que habilita cualquier alternativa CPU es el mismo: **la inferencia en
-CPU tarda ~9-11 s y devuelve exactamente el mismo resultado que en GPU** (158
-caras sobre la foto de la demo, mismo reparto por marca), con un pico de
-976 MB de RAM. La documentación vieja decía "minutos" y estaba mal.
+**El rendimiento en CPU con los modelos actuales no está medido.** El detector nuevo
+conserva bastantes más cajas por foto, y el clasificador recorta cada una. Hay que
+medirlo antes de elegir la máquina.
 
-**Hugging Face Spaces se probó primero y se descartó** (2026-09-16): Spaces
-con SDK Docker dejó de estar en el plan gratuito, ahora pide suscripción PRO
-($9/mes). El Dockerfile que se armó para eso (`deploy/huggingface/`) no se
-tiró — es genérico y sirve igual para cualquier Docker host, así que es el
-mismo que usa la alternativa de abajo sin modificarlo.
+## Dónde está parado el proyecto
 
-**Se optó por Oracle Cloud Always Free** en su lugar: gratis para siempre (no
-es una prueba con fecha de vencimiento), 4 OCPU / 24 GB en el tier gratis —
-de sobra. La diferencia es que no hay un botón "deploy": hay que crear la
-cuenta y la VM a mano en la consola de Oracle (paso humano, no
-automatizable), y recién ahí un script hace el resto — instala Docker, abre
-el firewall del sistema operativo, y levanta la API detrás de Caddy con HTTPS
-automático (via `sslip.io`, sin comprar un dominio). Todo el detalle está en
-`deploy/oracle/README.md`.
+**Hecho.** El sistema activo baja el error del share de 8,35 a 1,78 puntos en el test
+ciego. Lo que movió la aguja, en orden:
+1. una medida honesta (el test ciego);
+2. la receta del clasificador: afinar la última etapa y no recortar los tubos;
+3. reemplazar las reglas geométricas por una clase «No producto»;
+4. un detector entrenado con 1.923 fotos limpiadas caja por caja.
 
-Si en algún momento se prefiere volver al camino de Hugging Face (pagando
-PRO), `docs/despliegue-api-gratis.md` y `scripts/desplegar_api_hf.py` siguen
-intactos y funcionando. Lo específico de Vercel, en `docs/despliegue-vercel.md`.
-
-**Para la presentación esto no cambia nada:** `docs/demo-calle80.md` sigue
-mandando usar la API local, porque un Space dormido tarda en despertar y depende
-del wifi de la sala.
-
-## Dónde está el proyecto parado
-
-El self-training tocó techo. La ronda 6 sumó 36 fotos frescas de otra tienda y no
-mejoró nada: las fotos nuevas entran con las etiquetas que el propio modelo
-inventó, así que le confirman lo que ya cree, errores incluidos.
-
-Lo único que bajó los falsos positivos de verdad fueron los 180 negativos
-verificados a mano de la ronda 5, y son el 0.36% de las ~50 000 cajas de
-entrenamiento. Con esa proporción, el 80% de los falsos positivos verificados
-sigue vivo.
-
-La palanca para el próximo salto es más revisión humana, no más fotos. Para eso
-está `review-app/` (app independiente, etiquetado anónimo). Con ~1000 negativos
-marcados en vez de 180 el efecto sería otro.
-
-El clasificador de marcas es otra historia: pasó de 61.9% a **85.6%** rescatando
-4.218 recortes que ya estaban en el proyecto sin etiquetar. El modelo propuso los
-candidatos y cada clase se verificó en hoja de contacto antes de aceptarla —
-Henkel 50/50, Sika 50/50, Afix 49/50, todos por encima de 0.85 de confianza. Eso
-es etiquetado asistido, no self-training: la diferencia es que alguien miró las
-imágenes, que es justo lo que faltó en las rondas 6 y 7.
-
-Hoy son seis clases: Henkel 85.2%, Afix 96.3%, Sika 83.1%, Topex 85.7%,
-No identificado 73.7% y Otros 56.1%. **Otros es lo que queda flojo** — se quedó en
-159 ejemplos mientras las demás se triplicaron. Hay 147 candidatos sin verificar
-para esa clase, que es el próximo paso obvio y barato.
-
-"No identificado" se probó para minar y se descartó: su banda mide ~78% de
-precisión, con topex y Pattex perfectamente legibles marcados como ilegibles. Una
-etiqueta falsa de ilegible enseña a abstenerse cuando la marca sí se lee, que es
-el error opuesto al que esa clase existe para evitar.
+**Qué sigue**, de más barato a más caro:
+1. **Terminar el clasificador v3.** Ya tiene el dataset. Duplica los ejemplos de
+   «Otros», que sigue siendo la clase más floja.
+2. **El afinado corto del detector.** Está configurado, en 10 épocas.
+3. **Medir la API en CPU** y desplegarla.
+4. **Ampliar el test ciego.** 8 fotos dan intervalos anchos, y las etiquetas son de
+   Claude, no de una persona. Unas cuantas fotos revisadas por el equipo en
+   `review-app/` le darían una referencia humana.

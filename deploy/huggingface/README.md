@@ -24,6 +24,10 @@ Lo consume el frontend en <https://henkel-sos.vercel.app>.
 
 ## Por qué corre en CPU
 
-El pipeline completo tarda ~11 s en CPU sobre una foto de 3835x2020 y devuelve
-el mismo resultado que en GPU: 158 caras sobre la fotografía de referencia, con
-idéntico reparto por marca. No hace falta GPU para servir, solo para entrenar.
+Medido en septiembre, con los modelos de entonces: el pipeline completo tardaba
+~11 s en CPU sobre una foto de 3835x2020 y devolvía el mismo resultado que en GPU
+(158 caras sobre la fotografía de referencia, idéntico reparto por marca).
+
+Los modelos de la ronda 8 conservan más cajas por foto (314 en la de referencia), y
+el clasificador recorta cada una: **el tiempo en CPU con ellos no está medido.**
+Conviene medirlo con `docker run` antes de elegir la máquina.

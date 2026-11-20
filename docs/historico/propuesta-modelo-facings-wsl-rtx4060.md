@@ -2,7 +2,7 @@
 
 ## 1. Lectura critica del reporte y de la foto de referencia
 
-El documento `deep-research-report.md` acierta en varios puntos importantes: el problema real no es solo detectar objetos, sino convertir una foto de gondola en metricas comerciales: conteo de frentes, share-of-shelf, agotados, cumplimiento de planograma e historico por tienda. Tambien acierta al recomendar transfer learning, anotacion iterativa y un flujo con bounding boxes antes que segmentacion pesada.
+El documento `investigacion-inicial.md` acierta en varios puntos importantes: el problema real no es solo detectar objetos, sino convertir una foto de gondola en metricas comerciales: conteo de frentes, share-of-shelf, agotados, cumplimiento de planograma e historico por tienda. Tambien acierta al recomendar transfer learning, anotacion iterativa y un flujo con bounding boxes antes que segmentacion pesada.
 
 Sin embargo, para la foto de ejemplo, la solucion no deberia ser simplemente "entrenar YOLOv8 por SKU". La imagen muestra un caso mas dificil:
 
