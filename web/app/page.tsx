@@ -6,13 +6,14 @@ import { CaptureScreen } from "@/components/CaptureScreen";
 import { HistoryScreen } from "@/components/HistoryScreen";
 import { ProcessingScreen } from "@/components/ProcessingScreen";
 import { ResultScreen } from "@/components/ResultScreen";
+import { SplashScreen } from "@/components/SplashScreen";
 import { ApiError, createCapture } from "@/lib/api";
 import type { CaptureResponse } from "@/lib/types";
 
-type Stage = "capture" | "processing" | "result" | "history";
+type Stage = "splash" | "capture" | "processing" | "result" | "history";
 
 export default function Home() {
-  const [stage, setStage] = useState<Stage>("capture");
+  const [stage, setStage] = useState<Stage>("splash");
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [captureData, setCaptureData] = useState<CaptureResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +44,14 @@ export default function Home() {
       setError(err instanceof ApiError ? err.message : "No se pudo analizar la foto.");
       setStage("capture");
     }
+  }
+
+  if (stage === "splash") {
+    return (
+      <main className="page">
+        <SplashScreen onDone={() => setStage("capture")} />
+      </main>
+    );
   }
 
   return (

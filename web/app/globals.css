@@ -282,6 +282,189 @@ p.screen-sub {
   padding-top: 22px;
 }
 
+/* splash -- intro al abrir la app, una sola vez */
+.splash {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 28px;
+  background: var(--paper);
+  transition: opacity 0.4s ease;
+}
+.splash.is-leaving {
+  opacity: 0;
+}
+
+/* El panel ocupa todo el ancho de la tarjeta en vez de flotar como una
+   cajita chica -- el degrade rojo/azul (los dos colores de marca) y el
+   borde lo hacen leer como una pantalla propia, no como un adorno sobre
+   blanco vacio. */
+.splash-panel {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: linear-gradient(145deg, var(--tint-red) 0%, var(--surface) 48%, var(--tint-blue) 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.splash-bracket {
+  position: absolute;
+  width: 15%;
+  height: 15%;
+  border: 2.5px solid var(--brand-red);
+  opacity: 0;
+  animation: splash-bracket-in 0.5s ease-out 0.05s forwards;
+}
+.splash-bracket.tl { top: 18px; left: 18px; border-right: 0; border-bottom: 0; border-radius: 10px 0 0 0; }
+.splash-bracket.tr { top: 18px; right: 18px; border-left: 0; border-bottom: 0; border-radius: 0 10px 0 0; }
+.splash-bracket.bl { bottom: 18px; left: 18px; border-right: 0; border-top: 0; border-radius: 0 0 0 10px; }
+.splash-bracket.br { bottom: 18px; right: 18px; border-left: 0; border-top: 0; border-radius: 0 0 10px 0; }
+@keyframes splash-bracket-in {
+  from { opacity: 0; transform: scale(1.3); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* Una fila de barras -- el mismo share-of-shelf que la app reporta, armandose
+   sola, con una base que las ancla como si fuera el borde de un estante.
+   Cada una crece a su propia altura (--bar-h) y se desvanece cuando los
+   logos entran, en vez de cortar en seco. */
+.splash-bars {
+  position: absolute;
+  bottom: 28%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-end;
+  gap: 2.6%;
+  height: 42%;
+  transition: opacity 0.35s ease;
+}
+.splash-bars.is-done {
+  opacity: 0;
+}
+.splash-bar {
+  width: 22px;
+  height: var(--bar-h);
+  border-radius: 4px 4px 0 0;
+  background: var(--brand-blue-ink);
+  transform: scaleY(0);
+  transform-origin: bottom;
+  animation: splash-bar-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.splash-bar:nth-child(odd) {
+  background: var(--brand-red);
+}
+.splash-bars-base {
+  position: absolute;
+  bottom: -8px;
+  left: -16px;
+  right: -16px;
+  height: 2px;
+  background: var(--line);
+}
+@keyframes splash-bar-rise {
+  to { transform: scaleY(1); }
+}
+
+/* Los dos socios reales detras de la herramienta, entrando desde lados
+   opuestos para encontrarse en el centro -- no es un solo logo en una
+   caja, es Henkel construido sobre la ejecucion en punto de venta de
+   Eficacia. Ambos PNG se recortaron a su contenido real (ver scripts/
+   README del repo) para que compartir la misma altura los deje alineados
+   de verdad, en vez de centrar cajas con relleno interno disparejo. */
+.splash-partners {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  width: max-content;
+  transform: translate(-50%, -50%);
+}
+.splash-logo {
+  height: 48px;
+  width: auto;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.splash-logo-henkel {
+  transform: translateX(-30px);
+}
+.splash-logo-eficacia {
+  transform: translateX(30px);
+}
+.splash-x {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--muted-2);
+  opacity: 0;
+  transition: opacity 0.4s ease 0.15s;
+}
+.splash-partners.is-in .splash-logo {
+  opacity: 1;
+  transform: translateX(0);
+}
+.splash-partners.is-in .splash-x {
+  opacity: 1;
+}
+
+.splash-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 7px;
+  padding: 0 12px;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.45s ease 0.15s, transform 0.45s ease 0.15s;
+}
+.splash-info.is-in {
+  opacity: 1;
+  transform: translateY(0);
+}
+.splash-info .badge {
+  margin-bottom: 2px;
+}
+.splash-title {
+  margin: 0;
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.splash-tagline {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.splash-desc {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+  max-width: 34ch;
+  line-height: 1.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-bracket,
+  .splash-bar {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* processing -- escaneo sobre la foto del usuario */
 .scan {
   display: flex;
