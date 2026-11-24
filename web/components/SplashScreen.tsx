@@ -62,7 +62,6 @@ export function SplashScreen({ onDone }: { onDone: () => void }) {
       </div>
 
       <div className={`splash-info${phase !== "bars" ? " is-in" : ""}`}>
-        <span className="badge">SOS v1</span>
         <h1 className="splash-title">Henkel × Eficacia</h1>
         <p className="splash-tagline">Share of shelf, con eficacia.</p>
         <p className="splash-desc">

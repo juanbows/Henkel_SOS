@@ -35,6 +35,13 @@ export function CaptureScreen({
         <p className="cs">
           Fotografía la estantería de frente. El detector identifica cada frente visible.
         </p>
+        <div className="count-bars" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+          <span />
+          <span />
+        </div>
       </div>
 
       {error && (
@@ -91,7 +98,7 @@ export function CaptureScreen({
         Analizar góndola
       </button>
 
-      <p className="footer-caption">Henkel SOS v1.0 · Uso interno exclusivo</p>
+      <p className="footer-caption">Uso interno exclusivo</p>
     </>
   );
 }

@@ -56,7 +56,10 @@ export default function Home() {
 
   return (
     <main className="page">
-      <AppBar onHistoryClick={() => setStage("history")} />
+      <AppBar
+        inHistory={stage === "history"}
+        onToggleHistory={() => (stage === "history" ? reset() : setStage("history"))}
+      />
 
       {stage === "capture" && <CaptureScreen onSubmit={handleSubmit} error={error} />}
       {stage === "processing" && <ProcessingScreen photoUrl={photoUrl} />}
