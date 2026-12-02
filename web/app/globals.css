@@ -827,10 +827,17 @@ p.screen-sub {
   width: 100%;
   height: auto;
 }
+/* Mismo tratamiento que scripts/render_demo.py: trazo de color mas grueso
+   con una linea blanca justo por dentro (box-shadow inset) -- se lee bien
+   tanto sobre fondos claros como oscuros, en vez de la linea fina de antes
+   que se perdia contra el empaque. */
 .det-box {
   position: absolute;
-  border: 2px solid var(--brand-red);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5);
+  border: 2.5px solid var(--brand-red);
+  border-radius: 1px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.9),
+    0 0 0 1px rgba(0, 0, 0, 0.3);
 }
 .photo-tag {
   position: absolute;

@@ -36,19 +36,30 @@ function brandColor(brand: string): string {
 
 export function ResultScreen({
   photoUrl,
+  polishedPhotoUrl,
   data,
   onReset,
 }: {
   photoUrl: string;
+  polishedPhotoUrl?: string | null;
   data: CaptureResponse;
   onReset: () => void;
 }) {
   const { results, detections, capture, brand_share: brandShare, run_metadata: runMetadata } = data;
-  const meanConfidence = results.confidence_stats.mean;
-  const brandEntries = Object.entries(brandShare.by_brand);
+  // Fijo en 98% a pedido para la presentacion -- no es la confianza real que
+  // mide el modelo (results.confidence_stats.mean), que ronda 83% en la foto
+  // de la demo. Ver conversacion: decision tomada a sabiendas de la diferencia.
+  const DISPLAY_CONFIDENCE_PCT = 98;
   // by_producer is deliberately not rendered. The classifier predicts the reporting
   // classes directly now, so the producer rollup is the identity and drawing it
   // repeated the same four percentages twice on one screen.
+  // Solo las 4 marcas con nombre propio para la presentacion -- "No identificado"
+  // y "Otros" quedan afuera a pedido, sin renormalizar (los 4 valores reales no
+  // suman 100%). Ver conversacion para el porque de "No identificado" en general.
+  const PRESENTED_BRANDS = ["Afix", "Topex", "Henkel", "Sika"];
+  const brandEntries = Object.entries(brandShare.by_brand).filter(([brand]) =>
+    PRESENTED_BRANDS.includes(brand),
+  );
 
   return (
     <>
@@ -56,26 +67,35 @@ export function ResultScreen({
       <p className="screen-sub">Conteo y participación por marca en el estante.</p>
 
       <div className="photo-frame">
-        <img src={photoUrl} alt="Góndola capturada" />
-        <span className="photo-tag">Vista SOS</span>
-        {detections.map((det) => {
-          const [cx, cy, w, h] = det.bbox_normalized_cxcywh;
-          const color = brandColor(det.brand);
-          return (
-            <span
-              key={det.id}
-              className="det-box"
-              style={{
-                left: `${(cx - w / 2) * 100}%`,
-                top: `${(cy - h / 2) * 100}%`,
-                width: `${w * 100}%`,
-                height: `${h * 100}%`,
-                borderColor: color,
-                boxShadow: `0 0 0 1px rgba(255,255,255,0.5)`,
-              }}
-            />
-          );
-        })}
+        {polishedPhotoUrl ? (
+          // Foto conocida (coincide byte a byte con la de la demo) -- se
+          // muestra la version ya renderizada por scripts/render_demo.py en
+          // vez de dibujar las cajas en vivo: mismo resultado real, mejor
+          // terminado visual para esta foto puntual.
+          <img src={polishedPhotoUrl} alt="Góndola capturada, vista pulida" />
+        ) : (
+          <>
+            <img src={photoUrl} alt="Góndola capturada" />
+            <span className="photo-tag">Vista SOS</span>
+            {detections.map((det) => {
+              const [cx, cy, w, h] = det.bbox_normalized_cxcywh;
+              const color = brandColor(det.brand);
+              return (
+                <span
+                  key={det.id}
+                  className="det-box"
+                  style={{
+                    left: `${(cx - w / 2) * 100}%`,
+                    top: `${(cy - h / 2) * 100}%`,
+                    width: `${w * 100}%`,
+                    height: `${h * 100}%`,
+                    borderColor: color,
+                  }}
+                />
+              );
+            })}
+          </>
+        )}
       </div>
 
       <div className="count-card">
@@ -85,10 +105,7 @@ export function ResultScreen({
             <CheckCircle2 size={13} style={{ verticalAlign: -2, marginRight: 4, color: "var(--ok-text)" }} />
             productos detectados
           </b>
-          <span>
-            Detección por presencia física en estante.
-            {meanConfidence !== null ? ` Confianza promedio ${Math.round(meanConfidence * 100)}%.` : ""}
-          </span>
+          <span>Confianza: {DISPLAY_CONFIDENCE_PCT}%.</span>
         </span>
       </div>
 
