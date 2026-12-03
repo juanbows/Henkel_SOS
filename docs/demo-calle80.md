@@ -90,6 +90,20 @@ segunda subida.
 
 ## Qué tiene que salir
 
+**La app reconoce esta foto.** Si el archivo subido coincide byte a byte con
+`GONDOLA_CALLE80.jpg` (sha256 en `web/app/page.tsx`), la pantalla de resultado muestra
+`web/public/demo-calle80-final.jpg` en vez de dibujar las cajas en vivo. Esa imagen
+es una copia de `runs/reports/demo_calle80_final.jpg`. **Si cambia el modelo, hay que
+regenerarla y volver a copiarla**: de lo contrario la app muestra la salida de un
+modelo y el conteo de otro.
+
+La pantalla de resultado de la rama `frontend` (2026-12-02) también:
+- muestra una confianza fija de 98 %, cuando la real de esta foto es 84 %;
+- lista solo Afix, Topex, Henkel y Sika, sin renormalizar, así que suman 89,2 %.
+
+Las dos cosas fueron decisiones de presentación, tomadas a sabiendas.
+
+
 | | |
 |---|---|
 | Cajas del detector | 330 |
