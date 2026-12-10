@@ -8,7 +8,7 @@ Sistema activo desde el 2026-11-20: detector `round8_e30`, clasificador
 `brand_r8_v2` con el filtro «No producto» y la limpieza de duplicados (ver
 `docs/ronda8.md`). Las imágenes se
 generaron con `scripts/render_demo.py` por el mismo camino de la API, sin guardar la
-captura en Supabase.
+captura.
 
 ## Qué devuelve cada una
 

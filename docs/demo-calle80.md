@@ -30,7 +30,6 @@ cd Henkel_SOS
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-cp .env.example .env          # completar con las credenciales de Supabase
 cp web/.env.local.example web/.env.local
 
 cd web && npm install && cd ..
@@ -38,8 +37,7 @@ cd web && npm install && cd ..
 python scripts/preparar_demo.py
 ```
 
-Las credenciales de Supabase no viajan en el repo: hay que copiarlas a mano desde la
-máquina original. Sin ellas la API arranca, pero al guardar la captura responde 502.
+No hace falta ninguna credencial. Cada captura se guarda en `data/capturas/`.
 
 ## Correr `preparar_demo.py` con internet, antes del evento
 
@@ -55,11 +53,6 @@ sin errores, la demostración funciona sin red.
 También avisa si no hay GPU. En CPU la inferencia corre, pero mucho más lenta.
 
 ## Levantar la aplicación
-
-Para la presentación se usa la aplicación **local**, no la de Vercel.
-<https://henkel-sos.vercel.app> solo sirve la interfaz: sigue llamando a la API de la
-máquina local, y Chrome pide permiso de acceso a la red local antes de dejarla. El
-detalle está en `despliegue-vercel.md`.
 
 Dos terminales:
 
@@ -156,7 +149,8 @@ En `runs/reports/demo_calle80_parametros.txt`. Resumen:
 `--host 0.0.0.0`. A los 25 segundos la aplicación lo dice, y a los 120 vuelve sola a
 la pantalla inicial.
 
-**Error al guardar la captura.** Faltan las credenciales de Supabase en `.env`.
+**Error al guardar la captura.** La API no puede escribir en `data/capturas/` (o en la
+carpeta de `SOS_CAPTURES_DIR`): revisar permisos y espacio en disco.
 
 **La API no levanta sin internet.** No se corrió `preparar_demo.py` con red.
 

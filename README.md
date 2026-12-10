@@ -30,13 +30,19 @@ ni para elegir umbrales. Cómo se llegó, qué mide cada cifra y sus límites:
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-cp .env.example .env                       # credenciales de Supabase
 cp web/.env.local.example web/.env.local
 
 python scripts/preparar_demo.py            # baja el backbone de timm y verifica todo
 python -m uvicorn facings.app.api:app --host 0.0.0.0 --port 8000
 cd web && npm install && npm run dev       # http://localhost:3000
 ```
+
+No necesita credenciales ni servicios en la nube. Cada foto analizada queda en
+`data/capturas/<tienda>_<fecha>/` (fuera de git): `original.jpg`, `procesada.jpg` (la foto
+con un recuadro por producto, coloreado por marca, y el share al pie) y `resultado.json`
+(tienda, fecha, conteo, share por marca, cada detección y la versión del modelo). La
+pantalla de historial de la aplicación lista esas carpetas. La carpeta se cambia con la
+variable `SOS_CAPTURES_DIR` (ver `.env.example`).
 
 Para una sola foto sin levantar nada:
 
@@ -46,7 +52,7 @@ python scripts/render_demo.py --local --photo <foto.jpg> --output <resultado.jpg
 ```
 
 Hace lo mismo que la API (2560 px con TTA, conf 0,25, filtro «No producto» en 0,3 y
-limpieza de duplicados), pero no guarda nada en Supabase.
+limpieza de duplicados), pero no guarda la captura.
 
 Pruebas: `python -m pytest`.
 
@@ -54,19 +60,15 @@ Pruebas: `python -m pytest`.
 
 ```text
 src/facings/
-  app/            API FastAPI que usa la aplicación web (POST /api/captures)
+  app/            API FastAPI que usa la aplicación web (POST /api/captures) y guardado local de capturas
   detection/      detector YOLO: inferencia, entrenamiento, registro del modelo activo, volcado de detecciones
   recognition/    clasificador de marca: dataset, entrenamiento, inferencia y filtro «No producto»
   data/           ingesta de fotos y zips, normalización, selección y etiquetado de recortes, datasets
   pipeline/       share de una foto, evaluación en el test ciego, comparación de detectores
-  db/             cliente de Supabase
 configs/          configuraciones de entrenamiento (r8 = actuales; round5 = respaldo)
 scripts/          demo, despliegue, ingesta de zips y operación de trabajos largos (r8_*.sh)
 tests/            pytest
-web/              aplicación web principal (Next.js), desplegada en Vercel
-review-app/       aplicación de revisión de recortes para el equipo (Next.js + Supabase)
-supabase/         migraciones del esquema
-deploy/           API en Docker: huggingface/ (Space) y oracle/ (VM gratis)
+web/              aplicación web (Next.js), corre en local contra la API
 data/raw/campo/   fotos de campo de los lotes 1-3 y de la calle 80 (en git)
 data/raw/exportes_whatsapp/   zips del grupo de WhatsApp (11 GB, fuera de git)
 data/interim/     recortes, etiquetas y test ciego (lo valioso, en git; ver .gitignore)
@@ -83,10 +85,17 @@ docs/             documentación; docs/historico/ guarda los documentos de etapa
 | [docs/presentacion.md](docs/presentacion.md) | las fotos para la presentación, cómo se eligieron y qué destapó la búsqueda |
 | [docs/continuar-en-otra-maquina.md](docs/continuar-en-otra-maquina.md) | qué está en el repo y qué no, y cómo seguir desde un clon limpio |
 | [docs/demo-calle80.md](docs/demo-calle80.md) | correr la demostración de la calle 80 |
-| [docs/despliegue-api-gratis.md](docs/despliegue-api-gratis.md), [deploy/oracle/README.md](deploy/oracle/README.md) | publicar la API |
-| [docs/despliegue-vercel.md](docs/despliegue-vercel.md) | la aplicación web en Vercel |
-| [docs/supabase-cli-setup.md](docs/supabase-cli-setup.md) | la CLI de Supabase |
 | [docs/historico/](docs/historico/) | propuesta inicial, planes y evaluaciones de rondas anteriores; útiles como contexto, no como estado |
+
+## Cambio de 2026-12-10: sin Supabase ni Vercel
+
+Hasta esta fecha la API guardaba cada captura en Supabase, la aplicación web estaba
+publicada en Vercel y había una aplicación aparte para revisar recortes
+(`review-app/`). Las fotos y las etiquetas que salieron de esa revisión ya están en
+`data/` y el modelo ya se entrenó con ellas, así que se retiraron: la API guarda en
+disco, la aplicación corre en local y se borraron `review-app/`, `supabase/`,
+`deploy/` y el código que solo servía para hablar con Supabase. Siguen en el
+historial de git si alguna vez hacen falta.
 
 ## Volver al sistema anterior
 

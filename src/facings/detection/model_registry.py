@@ -3,9 +3,8 @@
 Local-first: the weights themselves only ever live on this machine's disk
 (runs/detect/.../best.pt is never uploaded anywhere), so "which model does the
 API serve" is a local-file concern, tracked in runs/detection/active_model.json,
-not a Supabase one. Supabase's `model_versions` table is still written to for
-every evaluated candidate (promoted or not) — it's the durable metrics log that
-replaces MLflow, which never produced output in this project.
+not a database one. Metrics of each evaluated candidate live in the reports
+under runs/reports/ and docs/.
 """
 
 from __future__ import annotations
@@ -156,34 +155,3 @@ def promote(
     }
     ACTIVE_MODEL_POINTER.parent.mkdir(parents=True, exist_ok=True)
     ACTIVE_MODEL_POINTER.write_text(json.dumps(pointer, indent=2) + "\n", encoding="utf-8")
-
-
-def write_model_version_row(
-    client,
-    *,
-    model_name: str,
-    model_type: str,
-    version: str,
-    weights_path: Path,
-    metrics: EvalResult,
-    git_commit: str | None,
-    promoted: bool,
-    rejected_reason: str | None = None,
-) -> str:
-    """Durable metrics log in Supabase `model_versions` -- written for every
-    evaluated candidate, promoted or not. Replaces MLflow (never worked here).
-    """
-    metrics_payload = metrics.to_metrics_dict()
-    metrics_payload["promoted"] = promoted
-    if rejected_reason:
-        metrics_payload["rejected_reason"] = rejected_reason
-
-    row = client.table("model_versions").insert({
-        "model_name": model_name,
-        "model_type": model_type,
-        "version": version,
-        "git_commit": git_commit,
-        "artifact_uri": str(weights_path),
-        "metrics": metrics_payload,
-    }).execute()
-    return row.data[0]["id"]

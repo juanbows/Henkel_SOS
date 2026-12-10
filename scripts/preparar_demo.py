@@ -15,6 +15,7 @@ demostración necesita esté presente y sea utilizable.
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -40,11 +41,9 @@ def main() -> None:
     check("fotografía de la demo", FOTO.exists())
     check("imagen de referencia", ESPERADA.exists())
 
-    env = Path(".env")
-    tiene_supabase = env.exists() and "SUPABASE_SERVICE_ROLE_KEY=" in env.read_text() \
-        and env.read_text().split("SUPABASE_SERVICE_ROLE_KEY=")[1].split("\n")[0].strip() != ""
-    check(".env con credenciales de Supabase", tiene_supabase,
-          "" if tiene_supabase else "-> copiar de .env.example y completar")
+    from facings.app.local_store import CAPTURES_DIR
+    CAPTURES_DIR.mkdir(parents=True, exist_ok=True)
+    check("carpeta de capturas", os.access(CAPTURES_DIR, os.W_OK), str(CAPTURES_DIR))
 
     print("\nModelos (descarga el backbone si falta; acá hace falta internet)\n")
     try:

@@ -107,7 +107,7 @@ test ciego.
 # 1-3: candidatas, sistema y ranking (~20 min de GPU para 366 fotos; reanudable)
 python scripts/presentacion/puntuar_fotos.py --output-dir runs/reports/presentacion/seleccion
 
-# resultados dibujados, sin servidor y sin guardar nada en Supabase
+# resultados dibujados, sin servidor y sin guardar la captura
 python scripts/render_demo.py --local --max-width 2000 \
   --photo data/interim/normalized_photos/photo_002147.jpg --output /tmp/revisar/photo_002147.jpg
 

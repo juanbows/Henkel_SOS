@@ -6,8 +6,7 @@ const nextConfig: NextConfig = {
   // El boton flotante "N" de desarrollo tapaba texto en la demo local.
   devIndicators: false,
   turbopack: {
-    // Keeps this app's own package-lock.json as the workspace root instead of
-    // the repo-root one (which only pins the Supabase CLI, unrelated to this app).
+    // Keeps this app's own folder as the workspace root.
     root: path.join(__dirname),
   },
 };

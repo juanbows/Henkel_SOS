@@ -5,11 +5,11 @@ la diferencia que importa: lo que se ve en la diapositiva sale del mismo camino
 que el público ve en vivo, así que no pueden diferir. Una copia local de la
 inferencia se desincroniza en cuanto cambia un umbral en la API.
 
-Uso, con la API levantada (guarda la captura en Supabase, como la app):
+Uso, con la API levantada (guarda la captura en data/capturas/, como la app):
     python -m uvicorn facings.app.api:app --host 0.0.0.0 --port 8000
     python scripts/render_demo.py --photo runs/reports/GONDOLA_CALLE80.jpg
 
-Sin servidor y sin tocar Supabase: --local corre la misma API dentro de este proceso
+Sin servidor y sin guardar la captura: --local corre la misma API dentro de este proceso
 y solo se salta el guardado de la captura. Acepta varias fotos:
     python scripts/render_demo.py --local --photo a.jpg b.jpg --output a_res.jpg b_res.jpg
 """
@@ -51,7 +51,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--photo", type=Path, nargs="+", required=True)
     p.add_argument("--output", type=Path, nargs="+", default=[Path("runs/reports/demo.jpg")])
     p.add_argument("--local", action="store_true",
-                   help="API en este proceso, sin servidor y sin guardar la captura en Supabase.")
+                   help="API en este proceso, sin servidor y sin guardar la captura.")
     p.add_argument("--api", type=str, default="http://localhost:8000")
     p.add_argument("--store", type=str, default="Demo")
     p.add_argument("--max-width", type=int, default=2000)
@@ -59,13 +59,12 @@ def parse_args() -> argparse.Namespace:
 
 
 def local_client():
-    """The app's own FastAPI object, with the capture's Supabase write stubbed out."""
+    """The app's own FastAPI object, with the capture's local save stubbed out."""
     from fastapi.testclient import TestClient
 
     from facings.app import api
 
-    api.get_supabase_client = lambda **kwargs: None
-    api.persist_capture = lambda client, **kwargs: {
+    api.save_capture = lambda **kwargs: {
         "session_id": "-", "session_code": "-", "photo_id": "-", "store_id": "-",
         "store_name": kwargs.get("store_name", "-"), "captured_at": "-"}
     return TestClient(api.app)

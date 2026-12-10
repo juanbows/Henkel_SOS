@@ -21,7 +21,7 @@ máquina nueva igual que la original.
 | **Fotos normalizadas** (`photo_000001` a `photo_002586`) | `data/interim/normalized_photos/` | **no**: 8 GB; se copian o se regeneran |
 | **Datasets de entrenamiento** | `data/processed/` | **no**: se regeneran |
 | **Detecciones de todas las fotos** | `runs/reports/detections_round5_clean.parquet` | **no**: se regenera |
-| Secretos | `.env`, `web/.env.local`, `review-app/.env.local` | **nunca** |
+| Capturas que guarda la API | `data/capturas/` | **no**: fotos de campo, se quedan en la máquina |
 
 ## Puesta en marcha
 
@@ -33,7 +33,6 @@ python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 python scripts/check_gpu.py
 
-cp .env.example .env                     # credenciales de Supabase, copiadas a mano
 cp web/.env.local.example web/.env.local
 
 python scripts/preparar_demo.py          # baja el backbone de timm (~110 MB) y verifica
@@ -154,8 +153,7 @@ Si se promueve un clasificador, hay que tocar varios lugares:
 1. `BRAND_CHECKPOINT_DIR` en `src/facings/app/api.py`;
 2. `DEFAULT_BRAND_CHECKPOINT` en `src/facings/pipeline/shelf_share.py`;
 3. `scripts/preparar_demo.py`;
-4. `deploy/huggingface/Dockerfile` y `scripts/desplegar_api_hf.py`;
-5. las reglas de `.gitignore`.
+4. las reglas de `.gitignore`.
 
 Hay que quitarle el optimizador al peso antes de versionarlo (de 76 a 19 MB, mismas
 detecciones):
@@ -166,22 +164,13 @@ python -c "from ultralytics.utils.torch_utils import strip_optimizer; strip_opti
 
 ## Despliegue
 
-| Qué | Dónde | Estado |
-|---|---|---|
-| Aplicación web | <https://henkel-sos.vercel.app> | desplegada; llama a la API local |
-| App de revisión de recortes | <https://henkel-sos-review.vercel.app> | desplegada, habla directo con Supabase |
-| API de inferencia | Oracle Cloud Always Free (`deploy/oracle/`) o un Space de Hugging Face (`deploy/huggingface/`) | preparada, sin desplegar |
-
-**La API no puede correr en Vercel.** Sus funciones topan en 250 MB descomprimidos y
-solo torch pesa 1,2 GB. Las dos alternativas usan el mismo Dockerfile, que ya copia
-los modelos activos:
-- **Hugging Face Spaces con Docker** pide plan PRO.
-- **Oracle Always Free** es gratis, pero la VM se crea a mano en la consola. El resto
-  lo hace `deploy/oracle/setup_vm.sh`.
+Desde 2026-12-10 el sistema corre solo en local: la API (`uvicorn`) y la aplicación web
+(`npm run dev`) en la misma máquina, y las capturas en `data/capturas/`. Ya no hay
+aplicación publicada en Vercel ni base en Supabase.
 
 **El rendimiento en CPU con los modelos actuales no está medido.** El detector nuevo
-conserva bastantes más cajas por foto, y el clasificador recorta cada una. Hay que
-medirlo antes de elegir la máquina.
+conserva bastantes más cajas por foto, y el clasificador recorta cada una. Con GPU una
+foto tarda unos segundos; en CPU, cerca de un minuto en la foto de la calle 80.
 
 ## Dónde está parado el proyecto
 
@@ -197,7 +186,7 @@ ciego, contando productos físicos. Lo que movió la aguja, en orden:
 1. **Terminar el clasificador v3.** Ya tiene el dataset. Duplica los ejemplos de
    «Otros», que sigue siendo la clase más floja.
 2. **El afinado corto del detector.** Está configurado, en 10 épocas.
-3. **Medir la API en CPU** y desplegarla.
+3. **Medir la API en CPU.**
 4. **Ampliar el test ciego.** 8 fotos dan intervalos anchos, y las etiquetas son de
-   Claude, no de una persona. Unas cuantas fotos revisadas por el equipo en
-   `review-app/` le darían una referencia humana.
+   Claude, no de una persona. Unas cuantas fotos revisadas por el equipo le darían
+   una referencia humana.

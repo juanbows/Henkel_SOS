@@ -1,9 +1,10 @@
 """FastAPI backend for the Henkel SOS v1 mobile capture flow.
 
 POST /api/captures: receive a photo, run the trained detector (with TTA)
-plus the brand classifier, persist the capture (+ share-of-shelf)
-to Supabase, return the count + boxes + brand share for the frontend to
-draw. GET /api/captures: list past captures for the history screen.
+plus the brand classifier, save the capture locally (original photo, annotated
+photo and result JSON, see facings.app.local_store), return the count + boxes +
+brand share for the frontend to draw. GET /api/captures: list past captures for
+the history screen; GET /api/capturas/<session_code>/<file> serves their images.
 
 Scope: single-class "producto" detection + brand-level classification
 (Afix/Henkel/Sika/Topex/Otros/No identificado, plus "No producto" to drop
@@ -21,17 +22,20 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import torch
-from fastapi import FastAPI, Form, HTTPException, UploadFile
+from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
-from facings.data.upload_photos_to_supabase import (
-    DEFAULT_BUCKET,
+from facings.app.local_store import (
+    CAPTURES_DIR,
     DEFAULT_CATEGORY,
     DEFAULT_EXHIBITION_TYPE,
-    persist_capture,
-    signed_photo_url,
+    PROCESSED_NAME,
+    save_capture,
 )
-from facings.db.supabase_client import get_supabase_client
+from facings.app.local_store import (
+    list_captures as list_local_captures,
+)
 from facings.detection import model_registry
 from facings.detection.inference_service import decode_upload, load_detector, run_inference
 from facings.recognition.classify_brand import (
@@ -44,14 +48,10 @@ from facings.recognition.classify_brand import (
     transform_for_checkpoint,
 )
 
-# El front vive en dos sitios: `npm run dev` en la maquina de la demo, y el
-# despliegue de Vercel. El de Vercel tiene que figurar aca o el navegador corta
-# la peticion por CORS antes de enviarla -- da igual donde corra esta API, sea en
-# localhost o en el Space de HuggingFace (ver docs/despliegue-api-gratis.md).
-# CORS_EXTRA_ORIGINS (separados por coma) suma otros origenes sin tocar codigo.
+# El front corre con `npm run dev` en http://localhost:3000. Si se sirve desde
+# otro origen, CORS_EXTRA_ORIGINS (separados por coma) lo suma sin tocar codigo.
 CORS_ORIGINS = [
     "http://localhost:3000",
-    "https://henkel-sos.vercel.app",
 ] + [o.strip() for o in os.environ.get("CORS_EXTRA_ORIGINS", "").split(",") if o.strip()]
 BRAND_CHECKPOINT_DIR = Path("runs/recognition/brand_r8_v2")
 BRAND_MIN_CONFIDENCE = 0.0  # report the top-1 guess as-is; the frontend shows confidence per box
@@ -86,6 +86,8 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
+CAPTURES_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/api/capturas", StaticFiles(directory=CAPTURES_DIR), name="capturas")
 
 
 @app.get("/health")
@@ -145,24 +147,19 @@ def create_capture(
         det["brand_confidence"] = brand["confidence"]
     brand_share = aggregate_share(brand_results, BRAND_MIN_CONFIDENCE)
 
-    client = get_supabase_client(use_service_role=True)
     try:
-        capture = persist_capture(
-            client,
+        capture = save_capture(
             store_name=store_name,
             photo_bytes=photo_bytes,
             photo_filename=photo.filename or "capture.jpg",
-            width=inference["image"]["width"],
-            height=inference["image"]["height"],
-            count=inference["results"]["total_products_detected"],
-            detection_run_metadata=inference["run_metadata"],
+            image=image,
+            inference=inference,
+            brand_share=brand_share,
             exhibition_type=exhibition_type,
             category=category,
-            bucket=DEFAULT_BUCKET,
-            brand_share=brand_share,
         )
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Could not save capture to Supabase: {exc}") from exc
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=f"Could not save capture locally: {exc}") from exc
 
     return {
         "capture": {
@@ -183,44 +180,17 @@ def create_capture(
 
 
 @app.get("/api/captures")
-def list_captures(limit: int = 20) -> dict:
-    client = get_supabase_client(use_service_role=True)
-    try:
-        response = (
-            client.table("capture_sessions")
-            .select(
-                "id, session_code, capture_started_at, stores(store_name), "
-                "photos(storage_bucket, storage_path), inference_runs(facing_counts(count))"
-            )
-            .order("capture_started_at", desc=True)
-            .limit(limit)
-            .execute()
-        )
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Could not query Supabase: {exc}") from exc
-
-    captures = []
-    for row in response.data:
-        photos = row.get("photos") or []
-        runs = row.get("inference_runs") or []
-        total_count = sum(
-            fc["count"] for run in runs for fc in (run.get("facing_counts") or [])
-        )
-
-        thumbnail_url = None
-        if photos:
-            thumbnail_url = signed_photo_url(
-                client, photos[0]["storage_bucket"], photos[0]["storage_path"]
-            )
-
-        store = row.get("stores") or {}
-        captures.append({
-            "session_id": row["id"],
+def list_captures(request: Request, limit: int = 20) -> dict:
+    base = str(request.base_url).rstrip("/")
+    captures = [
+        {
+            "session_id": row["session_id"],
             "session_code": row["session_code"],
-            "store_name": store.get("store_name", "Tienda desconocida"),
-            "captured_at": row["capture_started_at"],
-            "total_count": total_count,
-            "thumbnail_url": thumbnail_url,
-        })
-
+            "store_name": row.get("store_name") or "Tienda desconocida",
+            "captured_at": row["captured_at"],
+            "total_count": row.get("results", {}).get("total_products_detected", 0),
+            "thumbnail_url": f"{base}/api/capturas/{row['session_code']}/{PROCESSED_NAME}",
+        }
+        for row in list_local_captures(limit)
+    ]
     return {"captures": captures}

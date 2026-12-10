@@ -1,3 +1,0 @@
-{$CADDY_HOSTNAME} {
-	reverse_proxy api:7860
-}
